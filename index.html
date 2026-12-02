@@ -59,12 +59,16 @@ button{border-radius:8px}.card.do{border-left:4px solid var(--a)}
 const K="tars_cfg",Q="tars_q";
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const m=location.hash.match(/^#join=(.+)$/);
-if(m){try{ls.set(K,JSON.parse(atob(m[1])))}catch(e){}history.replaceState(null,"",location.pathname)}
+const OKURL=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/,okCfg=c=>c&&typeof c.url=="string"&&typeof c.pass=="string"&&OKURL.test(c.url);
+function wipeLocal(){try{Object.keys(localStorage).filter(k=>/^(tars_|c_|pc_)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
+function takeCfg(c){const old=ls.get(K);if(old&&old.url&&old.url!==c.url){if(!confirm("This link connects this phone to a different TARS. Continue? Everything saved on this phone will be erased."))return false;wipeLocal()}ls.set(K,c);return true}
+if(m){try{const c=JSON.parse(atob(m[1]));if(okCfg(c))takeCfg(c)}catch(e){}history.replaceState(null,"",location.pathname)}
 const cfg=ls.get(K);
 async function raw(o){const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...o,pass:cfg.pass})});const j=await r.json();if(j.error){const e=new Error(j.error);e.server=1;e.code=j.error;last=j.error;if(/passcode/i.test(j.error))setTimeout(badge,0);throw e}last="";return j}
 let queue=ls.get(Q)||[],chain=Promise.resolve(),last="";
 function reconnect(){if(confirm("Disconnect this device and enter the link and passcode again? Saved changes waiting to sync are kept.")){localStorage.removeItem(K);location.reload()}}
 window.tarsReconnect=reconnect;
+window.tarsSignOut=()=>{if(queue.length&&!confirm("Some changes have not synced yet and will be lost. Erase anyway?"))return;if(!confirm("Sign out and erase everything saved on this phone? Your campaign data stays safe in the Google Sheet."))return;wipeLocal();location.href=location.pathname};
 function badge(){let b=document.getElementById("sync");if(!b){if(!document.body)return;b=document.createElement("div");b.id="sync";b.className="ban";document.body.prepend(b)}const bad=/passcode/i.test(last);b.style.display=queue.length||bad?"":"none";
  const t=bad?"Wrong passcode, so nothing is syncing.":last?"Could not sync: "+last:"No internet. Your work is saved and will sync.";
  if(b.dataset.t===t)return;b.dataset.t=t;b.textContent=t+" ";if(bad){const x=document.createElement("button");x.textContent="Enter passcode again";x.onclick=reconnect;b.append(x)}}
@@ -77,7 +81,7 @@ async function read(o){if(window.__fast&&!queue.length&&(o.op=="get"||o.op=="col
 const snap=j=>({exists:!!j.exists,data:()=>j.data});
 const csnap=j=>({docs:j.docs.map(d=>({id:d.id,data:()=>d.data}))});
 function poll(get,wrap,cb,err){let last="";const go=async()=>{if(document.hidden)return;try{const j=await get(),s=JSON.stringify(j);if(s!==last){last=s;cb(wrap(j))}}catch(e){if(!last&&err)err(e)}};(window.__pollers=window.__pollers||[]).push(go);go();setInterval(go,30000);document.addEventListener("visibilitychange",go)}
-const db={doc:p=>({get:async()=>snap(await read({op:"get",path:p})),set:d=>write({op:"set",path:p,data:d}),update:d=>write({op:"update",path:p,data:d}),delete:()=>write({op:"del",path:p}),onSnapshot:(c,e)=>poll(()=>read({op:"get",path:p}),snap,c,e)}),
+const db={batch:async ops=>{try{localStorage.removeItem("c_collist");const k="c_coltags",c=ls.get(k);if(c&&c.docs){for(const o of ops){if(!/^tags\//.test(o.path))continue;const id=o.path.slice(5),j=c.docs.findIndex(x=>x.id==id);if(o.op=="set"){if(j<0)c.docs.push({id,data:{...o.data}});else c.docs[j].data={...o.data}}else if(j>=0)c.docs.splice(j,1)}ls.set(k,c)}}catch(e){}const o={op:"batch",ops};queue.push(o);ls.set(Q,queue);await flush();if(queue.includes(o)){const m=last||"Could not save. Check your connection.";if(/unknown op/i.test(m)){queue=queue.filter(x=>x!==o);ls.set(Q,queue)}throw new Error(m)}},doc:p=>({get:async()=>snap(await read({op:"get",path:p})),set:d=>write({op:"set",path:p,data:d}),update:d=>write({op:"update",path:p,data:d}),delete:()=>write({op:"del",path:p}),onSnapshot:(c,e)=>poll(()=>read({op:"get",path:p}),snap,c,e)}),
  collection:p=>({get:async()=>csnap(await read({op:"col",path:p})),onSnapshot:(c,e)=>poll(()=>read({op:"col",path:p}),csnap,c,e)})};
 async function sample(input,opt={}){
  const messages=typeof input=="string"?[{role:"user",content:input}]:input.map(x=>({role:x.role,content:x.content}));
@@ -114,7 +118,7 @@ addEventListener("DOMContentLoaded",()=>{
  const d=document.createElement("div");d.className="card";d.style="max-width:860px;margin:12px auto";
  d.innerHTML='<b>Connect this phone</b><p class="mut">Paste the invite link, or the Apps Script web app URL and passcode.</p><input id="cu" placeholder="Invite link or web app URL" style="width:100%"><input id="cp" type="password" placeholder="Passcode (not needed with invite link)" style="width:100%;margin:8px 0"><button id="cb">Connect</button> <span id="ce" class="err"></span>';
  document.body.insertBefore(d,document.getElementById("app"));
- d.querySelector("#cb").onclick=()=>{const u=d.querySelector("#cu").value.trim();try{let c;if(u.includes("#join="))c=JSON.parse(atob(u.split("#join=")[1]));else{if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u))throw 0;c={url:u,pass:d.querySelector("#cp").value}}ls.set(K,c);location.hash="";location.reload()}catch(e){d.querySelector("#ce").textContent="That link doesn't look right."}}});
+ d.querySelector("#cb").onclick=()=>{const u=d.querySelector("#cu").value.trim();try{let c;if(u.includes("#join="))c=JSON.parse(atob(u.split("#join=")[1]));else c={url:u,pass:d.querySelector("#cp").value};if(!okCfg(c))throw 0;if(!takeCfg(c))return;location.hash="";location.reload()}catch(e){d.querySelector("#ce").textContent="That link doesn't look right."}}});
 window.copyInvite=()=>{const l=inviteLink(),no=()=>prompt("Copy this invite link:",l);try{navigator.clipboard.writeText(l).then(()=>alert("Invite link copied."),no)}catch(e){no()}};
 window.inviteLink=()=>cfg?location.origin+location.pathname+"#join="+btoa(JSON.stringify(cfg)):"";
 })();
@@ -142,16 +146,20 @@ function deriveArea(addr){const parts=(addr||"").split(",").map(s=>s.trim()).fil
 /* ---------- storage: shared database when signed in, this device otherwise ---------- */
 function LocalStore(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}},s=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
  return{kind:"local",async loadList(){return g("pc_list")||[]},async loadSettings(){return g("pc_set")},async saveSettings(o){s("pc_set",o)},
- async writeList(rows,reset){s("pc_list",rows);if(reset)s("pc_tags",{})},async loadTags(){return g("pc_tags")||{}},subscribe(cb){cb(g("pc_tags")||{})},
+ async writeList(rows,reset){s("pc_list",rows);if(reset)s("pc_tags",{})},async addMember(){s("pc_list",M)},async loadTags(){return g("pc_tags")||{}},subscribe(cb){cb(g("pc_tags")||{})},
  async setTag(i,o){const t=g("pc_tags")||{};t[i]=o;s("pc_tags",t)},async wipe(){["pc_list","pc_tags","pc_set"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}}}
 function DbStore(db){const q={};const chain=(k,f)=>{q[k]=(q[k]||Promise.resolve()).then(f,f);return q[k]};
  return{kind:"shared",
  async loadList(){const s=await db.collection("list").get();const ch=[];s.docs.forEach(d=>{if(d.id[0]=="c"){ch[+d.id.slice(1)]=d.data().r||[]}});return ch.flat().map(r=>({id:r[0],n:r[1],a:r[2],p:r[3],k:r[4],e:r[5]||""}))},
  async loadSettings(){const d=await db.doc("settings/main").get();return d.exists?d.data():null},
  async saveSettings(o){await db.doc("settings/main").set(o)},
- async writeList(rows,reset,prog){const n=Math.ceil(rows.length/CH);for(let c=0;c<n;c++){await db.doc("list/c"+c).set({r:rows.slice(c*CH,c*CH+CH).map(m=>[m.id,m.n,m.a,m.p,m.k?1:0,m.e||""])});if(reset)await db.doc("tags/c"+c).set({});prog&&prog(c+1,n)}
+ async writeList(rows,reset,prog){const n=Math.ceil(rows.length/CH),rowOf=c=>({r:rows.slice(c*CH,c*CH+CH).map(m=>[m.id,m.n,m.a,m.p,m.k?1:0,m.e||""])});
+  if(db.batch){let ok=true;try{for(let c=0;c<n;c+=6){const ops=[];for(let k=c;k<Math.min(n,c+6);k++){ops.push({op:"set",path:"list/c"+k,data:rowOf(k)});if(reset)ops.push({op:"set",path:"tags/c"+k,data:{}})}await db.batch(ops);prog&&prog(Math.min(n,c+6),n)}
+   const old=await db.collection("list").get(),dl=[{op:"set",path:"list/meta",data:{n:rows.length,chunks:n,at:todayS()}}];for(const d of old.docs){if(d.id[0]=="c"&&+d.id.slice(1)>=n){dl.push({op:"del",path:"list/"+d.id});dl.push({op:"del",path:"tags/"+d.id})}}await db.batch(dl);return}catch(e){if(!/unknown op/i.test(String(e&&e.message||e)))throw e}}
+  for(let c=0;c<n;c++){await db.doc("list/c"+c).set(rowOf(c));if(reset)await db.doc("tags/c"+c).set({});prog&&prog(c+1,n)}
   await db.doc("list/meta").set({n:rows.length,chunks:n,at:todayS()});
   const old=await db.collection("list").get();for(const d of old.docs){if(d.id[0]=="c"&&+d.id.slice(1)>=n){await db.doc("list/"+d.id).delete();await db.doc("tags/"+d.id).delete()}}},
+ async addMember(m){const i=M.length-1,c=Math.floor(i/CH),rows=M.slice(c*CH,c*CH+CH).map(x=>[x.id,x.n,x.a,x.p,x.k?1:0,x.e||""]),ops=[{op:"set",path:"list/c"+c,data:{r:rows}},{op:"set",path:"list/meta",data:{n:M.length,chunks:c+1,at:todayS()}}];if(i%CH==0)ops.push({op:"set",path:"tags/c"+c,data:{}});if(db.batch)await db.batch(ops);else for(const o of ops)await db.doc(o.path).set(o.data)},
  subscribe(cb){const all={};db.collection("tags").onSnapshot(sn=>{Object.keys(all).forEach(k=>delete all[k]);sn.docs.forEach(d=>{const o=d.data()||{};Object.keys(o).forEach(k=>{if(k[0]=="m")all[k.slice(1)]=o[k]})});cb(all)},e=>{UI.msg="Live updates stopped ("+(e&&e.code)+"). Reload the page.";render()})},
  async loadTags(){return{}},
  async setTag(i,o){const c="c"+Math.floor(i/CH);return chain(c,async()=>{const f={["m"+i]:o};try{await db.doc("tags/"+c).update(f)}catch(e){await db.doc("tags/"+c).set(f)}})},
@@ -209,6 +217,14 @@ async function onList(inp){const f=inp.files[0];if(!f)return;UI.pend=null;UI.msg
 async function doImport(){const p=UI.pend;if(!p)return;UI.busy="Saving list…";render();try{await Store.writeList(p.members,true,(a,b)=>{UI.busy=`Saving list… ${a}/${b}`;render()});M=p.members;TG=[];UI.pend=null;UI.busy="";UI.msg="List saved: "+M.length+" members."}catch(e){UI.busy="";wErr(e);return}render();location.hash="today"}
 async function loadSampleList(){UI.busy="Loading fake sample…";render();try{const j=await (await fetch("members.json")).json();const rows=j.map(m=>({id:m.id,n:m.n,a:m.a,p:m.p,k:m.k,e:""}));await Store.writeList(rows,true,(a,b)=>{UI.busy=`Saving sample… ${a}/${b}`;render()});M=rows;TG=[];UI.busy="";UI.msg="Fake sample list loaded. Use Setup, then Delete everything, before the real list."}catch(e){UI.busy="";wErr(e);return}render();location.hash="today"}
 function parseVcf(t){t=t.replace(/\r?\n[ \t]/g,"");const s=new Set();(t.match(/^TEL[^:\n]*:.+$/gim)||[]).forEach(l=>{const v=last10(l.slice(l.indexOf(":")+1));if(v.length==10)s.add(v)});return s}
+function last10x(p){return String(p||"").replace(/\D/g,"").slice(-10)}
+async function addMember(name,phone,area,email){name=String(name||"").trim().slice(0,80);const p=last10x(phone);if(!name)return{error:"Name needed."};if(p.length!=10)return{error:"Phone number should have 10 digits."};
+ const dup=M.findIndex(m=>last10x(m.p)==p);if(dup>=0)return{error:"Already in the list as "+M[dup].n+".",idx:dup};
+ if(!Store||Store.kind=="demo")return{error:"Not available in the sample preview."};
+ const m={id:"A"+Date.now().toString(36),n:name,a:String(area||"").trim().slice(0,60),p:p,k:0,e:/^\S+@\S+\.\S+$/.test(email||"")?String(email).trim():""};M.push(m);
+ try{await Store.addMember(m)}catch(e){M.pop();wErr(e);return{error:"Could not save. "+(e&&e.message||e)}}return{ok:true,idx:M.length-1,name:m.n}}
+async function addForm(){const g=id=>(document.getElementById(id)||{}).value||"";const r=await addMember(g("am_n"),g("am_p"),g("am_a"),g("am_e"));UI.msg=r.error||("Added "+r.name+".");render()}
+function editNote(i){const cur=tg(i).nt||"",v=prompt("Edit the note for "+M[i].n+" (leave empty to delete it):",cur);if(v===null)return;setT(i,{nt:v.trim().slice(0,500)})}
 async function onVcf(inp){const f=inp.files[0];if(!f||!M.length)return;UI.busy="Matching contacts…";render();try{const s=parseVcf(await f.text());let n=0;M.forEach(m=>{m.k=s.has(last10(m.p))?1:0;n+=m.k});await Store.writeList(M,false,(a,b)=>{UI.busy=`Saving matches… ${a}/${b}`;render()});UI.busy="";UI.msg=`${n} of ${M.length} members found in his contacts (${s.size} numbers read from the file).`}catch(e){UI.busy="";wErr(e);return}render()}
 async function saveSet(){ST={...ST,bot:($("#s_bot").value||"TARS").trim().slice(0,20),facts:$("#s_facts").value.slice(0,2500),cand:$("#s_cand").value.trim(),target:+$("#s_t").value||0,turnout:+$("#s_to").value||0,win:+$("#s_w").value||0};try{await Store.saveSettings(ST);UI.msg="Settings saved."}catch(e){wErr(e);return}render()}
 async function backup(){if(window.tarsMedia&&!UI.demo){UI.busy="Saving a backup in the cloud…";render();try{const j=await tarsMedia({op:"backup"});try{localStorage.setItem("tars_bk",todayS())}catch(e){}UI.busy="";UI.msg="Backup saved in your campaign Google Sheet as "+j.name+". The last 7 days are kept."}catch(e){UI.busy="";UI.msg="Backup could not be saved: "+(e&&e.message||e)}render();return}const lines=["member_id,name,area,phone,known,stance,issue,first_sent,last_called,voted"];M.forEach((m,i)=>{const t=tg(i);lines.push([m.id,m.n,m.a,m.p,m.k,t.s||"",t.i||"",t.sd||"",t.cd||"",t.v?1:""].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(","))});
@@ -217,8 +233,10 @@ async function wipe(){if($("#wipe").value!=="DELETE"){UI.msg="Type DELETE in cap
 
 /* ---------- screens ---------- */
 const V={
-today(){if(!M.length)return`<h1>Welcome</h1><p class="s">This tool shows who to contact, what to say, and, from 16 Dec, who still has not voted. It starts empty. Nothing is stored until you add the club list.</p>
- <div class="card do"><b>Step 1.</b> Add the club list (name and phone for each member).<div class="row" style="margin-top:10px"><button onclick="location.hash='setup'">Go to Setup</button></div></div>`;
+today(){if(!M.length)return`<div class="top"><div class="tg">Welcome</div><div class="tn" style="font-size:22px;line-height:1.3;margin-top:6px">Let's set up your campaign desk</div><div class="tm" style="font-size:14px">Three small steps. About ten minutes. Nothing is shared with anyone.</div></div>
+ <div class="card do"><b>1. Add the club list</b><div class="mut">A file with each member's name and phone. You can add more people later, one at a time.</div><div class="row" style="margin-top:10px"><button onclick="location.hash='setup'">Add the list</button></div></div>
+ <div class="card"><b>2. Tell TARS about the candidate</b><div class="mut">His name, and what he has promised, in his own words. TARS will only ever quote these.</div></div>
+ <div class="card"><b>3. Start talking to TARS</b><div class="mut">Press Ask TARS and say who you met or called. It keeps the records and tells you what to do next.</div></div>`;
  const t=taggedIdx(),k=knownN(),q=queue().length,sent=M.reduce((a,_,i)=>a+(tg(i).sd?1:0),0),reply=M.reduce((a,_,i)=>a+(tg(i).sd&&!tg(i).s?1:0),0),sup=t.filter(i=>tg(i).s>=4).length,und=t.filter(i=>tg(i).s==3).length,dv=daysToVote();
  const unsentKnown=M.reduce((a,m,i)=>a+(m.k&&!tg(i).sd&&tg(i).s!=1&&tg(i).s!=2?1:0),0);
  const act=(h,txt,sub,go,b)=>`<div class="card do"><b>${h}</b><div class="mut">${sub}</div><div class="row" style="margin-top:10px"><button onclick="location.hash='${go}'">${b}</button></div></div>`;
@@ -261,8 +279,8 @@ calls(){if(!M.length)return`<h1>Calls</h1><div class="card">Add the club list in
  rows.sort((a,b)=>b[0]-a[0]);rows=rows.slice(0,40);
  return`<h1>Calls</h1><p class="s">Top 40, ranked by plain rules: undecided first, then leaning for, then supporters; longer since last contact ranks higher.</p>
  <div class="row"><select onchange="UI.area=this.value;render()"><option value="">All areas</option>${ar.map(a=>`<option ${a==UI.area?"selected":""}>${esc(a)}</option>`).join("")}</select><select onchange="UI.lang=+this.value;render()">${["English","Marathi","Hindi"].map((l,i)=>`<option value="${i}" ${i==UI.lang?"selected":""}>${l}</option>`).join("")}</select></div>
- ${rows.map(([sc,i,gap])=>{const m=M[i],t=tg(i),d=draft(m,t.i,UI.lang);return`<div class="card"><div class="row" style="margin-bottom:4px"><b>${esc(m.n)}</b><span class="tag">${SL[t.s]}</span>${t.i?`<span class="tag">cares: ${esc(t.i)}</span>`:""}</div><div class="mut">${esc(m.a)} ${esc(m.p)} · ${t.cd?"called "+esc(t.cd):"never called"}</div><div class="msg">${esc(d)}</div>
- <div class="row" style="margin:0">${validPhone(m)?`<a class="tag" target="_blank" rel="noopener" href="${waLink(m,d)}">WhatsApp</a>`:""}<button class="o" onclick="callBrief(${i})">Brief me</button><button class="g" onclick="setT(${i},{cd:'${td}'})">Called</button><button class="o" onclick="setCin('Called ${esc(m.n.replace(/['\\]/g,""))}: ');openSheet()">Log by voice</button><button class="o" onclick="setT(${i},{s:5,cd:'${td}'})">Now supporter</button><button class="o" onclick="setT(${i},{s:3,cd:'${td}'})">Still undecided</button><button class="o" onclick="setT(${i},{s:1,cd:'${td}'})">Opposed</button></div>${UI.cb&&UI.cb[i]?`<div class="msg" style="white-space:pre-wrap">${esc(UI.cb[i])}</div>`:""}</div>`}).join("")||`<div class="card">No one to call yet. Tag members first.</div>`}`},
+ ${rows.map(([sc,i,gap])=>{const m=M[i],t=tg(i),d=draft(m,t.i,UI.lang);return`<div class="card"><div class="row" style="margin-bottom:6px;align-items:center"><span class="av2">${esc(ini(m.n))}</span><b style="font-size:17px">${esc(m.n)}</b><span class="tag" style="border-color:${SC[t.s]||"var(--b)"};color:${SC[t.s]||"var(--m)"}">${SL[t.s]}</span>${t.i?`<span class="tag">cares: ${esc(t.i)}</span>`:""}</div><div class="mut">${esc(m.a)} ${esc(m.p)} · ${t.cd?"called "+esc(t.cd):"never called"}</div>${t.nt?`<div class="mut" style="margin-top:4px">Note: ${esc(t.nt)} <button class="o" style="min-height:26px;padding:2px 8px" onclick="editNote(${i})">Edit</button> <button class="o" style="min-height:26px;padding:2px 8px" onclick="setT(${i},{nt:''})">Delete</button></div>`:""}<div class="msg">${esc(d)}</div>
+ <div class="row" style="margin:0">${validPhone(m)?`<a class="tag" target="_blank" rel="noopener" href="${waLink(m,d)}">WhatsApp</a>`:""}<button class="o" onclick="callBrief(${i})">Brief me</button><button class="g" onclick="setT(${i},{cd:'${td}'})">Called</button><button class="o" onclick="setCin('Called ${esc(m.n.replace(/['\\]/g,""))}: ');openSheet()">Log by voice</button><button class="o" onclick="setT(${i},{s:5,cd:'${td}'})">Now supporter</button><button class="o" onclick="setT(${i},{s:3,cd:'${td}'})">Still undecided</button><button class="o" onclick="setT(${i},{s:1,cd:'${td}'})">Opposed</button><button class="o" onclick="if(confirm('Never message or email this person again?'))setT(${i},{dnc:1})">Do not contact</button></div>${UI.cb&&UI.cb[i]?`<div class="msg" style="white-space:pre-wrap">${esc(UI.cb[i])}</div>`:""}</div>`}).join("")||`<div class="card">No one to call yet. Tag members first.</div>`}`},
 votes(){if(!M.length)return`<h1>Voting day</h1><div class="card">Add the club list in <a href="#setup">Setup</a> first.</div>`;const dv=daysToVote();
  if(!opens())return`<h1>Voting day</h1><div class="card">Voting opens 16 Dec 2026, in <b>${dv}</b> days. From that day this screen lists supporters who have not voted yet, with one-tap reminders.</div>`;
  const td=todayS(),all=taggedIdx().filter(i=>tg(i).s>=4),left=all.filter(i=>!tg(i).v);
@@ -278,7 +296,7 @@ numbers(){if(!M.length)return`<h1>Numbers</h1><div class="card">Add the club lis
  ${n?`<div class="card"><b>Stance of the ${n.toLocaleString()} tagged</b>${stanceBar(c)}<div class="mut">${[5,4,3,2,1].filter(k=>c[k]).map(k=>`<span style="color:${SC[k]}">■</span> ${SL[k]} ${c[k]} (${pct(c[k],n)})`).join(" &nbsp; ")}</div><p class="mut">Members the team already knows tend to lean friendlier than the whole list.</p></div>
  <h2>By area</h2><div class="card"><table><tr><th>Area</th><th>Members</th><th>Tagged</th><th>For or leaning</th><th>Undecided</th></tr>${Object.entries(areas).sort((a,b)=>b[1].tot-a[1].tot).slice(0,40).map(([a,o])=>{const r=o.r,k=r.filter(i=>tg(i).s>=4).length,u=r.filter(i=>tg(i).s==3).length;return`<tr><td>${esc(a)}</td><td>${o.tot}</td><td>${r.length} (${pct(r.length,o.tot)}) ${r.length<30?'<span class="thin">thin</span>':""}</td><td>${r.length?pct(k,r.length)+" of "+r.length:"–"}</td><td>${r.length?pct(u,r.length)+" of "+r.length:"–"}</td></tr>`}).join("")}</table></div>
  <h2>What to say</h2><div class="card">${say.length?`<table><tr><th>Area</th><th>Persuadable who named an issue</th><th>Top issues</th></tr>${say.map(([a,nn,cc])=>`<tr><td>${esc(a)}</td><td>${nn}</td><td>${cc.map(([x,k])=>esc(x)+" "+pct(k,nn)+" of "+nn).join("; ")}</td></tr>`).join("")}</table>`:`<span class="mut">Shows up once at least 8 undecided or leaning-against members in an area have named an issue.</span>`}</div>
- <h2>Path to the number</h2><div class="card"><p class="mut">Arithmetic on your own assumptions, set in Setup: ${ST.target} votes needed, ${ST.turnout}% turnout, ${ST.win}% of undecided won over.</p><table><tr><th>Scenario</th><th>Votes</th><th>vs target</th></tr>${sc.map(([l,v,d])=>`<tr><td>${l}</td><td>${v}</td><td class="${d>=0?"ok":"thin"}">${d>=0?"+":""}${d}</td></tr>`).join("")}</table><p class="mut">Based on ${n} tagged (${sup} for or leaning, ${und} undecided) of ${M.length}.</p></div>`
+ <h2>Path to the number</h2><div class="card"><p class="mut">Arithmetic on your own assumptions, set in Setup: ${+ST.target||0} votes needed, ${+ST.turnout||0}% turnout, ${+ST.win||0}% of undecided won over.</p><table><tr><th>Scenario</th><th>Votes</th><th>vs target</th></tr>${sc.map(([l,v,d])=>`<tr><td>${l}</td><td>${v}</td><td class="${d>=0?"ok":"thin"}">${d>=0?"+":""}${d}</td></tr>`).join("")}</table><p class="mut">Based on ${n} tagged (${sup} for or leaning, ${und} undecided) of ${M.length}.</p></div>`
  :`<div class="card">Nothing tagged yet. Start with <a href="#tap">Tap</a>.</div>`}`},
 notes(){const q=(UI.aiq||"").toLowerCase(),hits=q.length>=2?M.map((m,i)=>[m,i]).filter(([m])=>m.n.toLowerCase().includes(q)).slice(0,6):[],sel=UI.aim!==null&&M[UI.aim],p=UI.aip;
  return`<h1>Paste notes</h1><p class="s">Optional. Type what you know about a member in plain words. The AI proposes a tag from it. Nothing is saved until you press Confirm.</p>
@@ -291,9 +309,11 @@ setup(){const k=knownN();
  <div class="card"><b>1. Club list</b><p class="mut">A file with a heading row. Needs a name column and a phone column. Member id, address and email are used if present. Excel (.xlsx) or CSV.</p>${M.length?`<p class="ok">${M.length.toLocaleString()} members loaded.</p>`:""}<input type="file" accept=".csv,.txt,.xlsx,.xls" onchange="onList(this)">
  ${UI.pend?`<div class="msg">Read <b>${esc(UI.pend.file)}</b>: ${UI.pend.members.length.toLocaleString()} members. Columns used: name = "${esc(UI.pend.map.name)}", phone = "${esc(UI.pend.map.phone)}", address = "${esc(UI.pend.map.addr)}", id = "${esc(UI.pend.map.id)}". ${UI.pend.noPhone?`<span class="thin">${UI.pend.noPhone} have no usable phone.</span>`:""}<div class="row" style="margin-top:8px"><button onclick="doImport()" ${UI.busy?"disabled":""}>${M.length?"Replace the list (clears all tags)":"Save this list"}</button></div></div>`:""}</div>
  <div class="card"><b>2. His phone contacts</b><p class="mut">On the iPhone: Contacts app, select all, Share, Export vCard, then upload that .vcf file here. Members whose number is saved in his phone are marked known and come first when tagging. The file is read in this browser; only the matches are saved.</p>${k?`<p class="ok">${k.toLocaleString()} of ${M.length.toLocaleString()} matched.</p>`:""}<input type="file" accept=".vcf,.txt" onchange="onVcf(this)" ${M.length?"":"disabled"}></div>
- <div class="card"><b>3. Settings</b><div class="row"><label>Assistant's name <input id="s_bot" value="${esc(ST.bot||"TARS")}" style="width:140px"></label></div><div class="row"><label>Candidate name in messages <input id="s_cand" value="${esc(ST.cand)}" placeholder="e.g. Rahul Joshi"></label></div><div class="row"><label style="width:100%">What he plans to do (the AI uses only this when it writes replies and emails)<textarea id="s_facts" rows="5" style="width:100%" placeholder="e.g. 1. Add 40 parking slots by March. 2. Publish club accounts every quarter. 3. Cut the membership waitlist to 6 months.">${esc(ST.facts||"")}</textarea></label></div><div class="row"><label>Votes needed <input id="s_t" type="number" value="${ST.target}"></label><label>Turnout % <input id="s_to" type="number" value="${ST.turnout}"></label><label>Undecided won over % <input id="s_w" type="number" value="${ST.win}"></label></div><button onclick="saveSet()">Save settings</button></div>
- <div class="card"><b>4. Backup</b><p class="mut">A copy is saved automatically in the cloud, in your campaign Google Sheet, once a day. The last 7 days are kept. Nothing is stored on anyone's phone or laptop.</p><button class="o" onclick="backup()" ${M.length?"":"disabled"}>Back up now</button></div>
+ <div class="card"><b>3. Settings</b><div class="row"><label>Assistant's name <input id="s_bot" value="${esc(ST.bot||"TARS")}" style="width:140px"></label></div><div class="row"><label>Candidate name in messages <input id="s_cand" value="${esc(ST.cand)}" placeholder="e.g. Rahul Joshi"></label></div><div class="row"><label style="width:100%">What he plans to do (the AI uses only this when it writes replies and emails)<textarea id="s_facts" rows="5" style="width:100%" placeholder="e.g. 1. Add 40 parking slots by March. 2. Publish club accounts every quarter. 3. Cut the membership waitlist to 6 months.">${esc(ST.facts||"")}</textarea></label></div><div class="row"><label>Votes needed <input id="s_t" type="number" value="${+ST.target||0}"></label><label>Turnout % <input id="s_to" type="number" value="${+ST.turnout||0}"></label><label>Undecided won over % <input id="s_w" type="number" value="${+ST.win||0}"></label></div><button onclick="saveSet()">Save settings</button></div>
+ <div class="card"><b>4. Backup</b><p class="mut">A copy is saved automatically in the cloud, in your campaign Google Sheet, once a day. The last 7 days are kept. Each phone also keeps a working copy, so keep a screen lock on, and use Sign out and erase on any phone you hand back.</p><button class="o" onclick="backup()" ${M.length?"":"disabled"}>Back up now</button></div>
+ <div class="card"><b>This phone</b><p class="mut">Signs this phone out and removes the saved member list and chat from it. Do this before handing a phone back.</p><button class="r" onclick="tarsSignOut()">Sign out and erase this phone</button></div>
  <div class="card"><b>Invite a helper</b><p class="mut">Anyone with this link can see and change everything. Send it only to trusted helpers. To cut access, change the passcode in Apps Script.</p><button class="o" onclick="tarsReconnect()">Reconnect this device</button> <button class="o" onclick="copyInvite()">Copy invite link</button></div>
+ <div class="card"><b>Add one member</b><p class="mut">For someone missing from the list. Saves at once, no file needed.</p><input id="am_n" placeholder="Name" style="width:100%;margin-bottom:6px"><input id="am_p" placeholder="Phone (10 digits)" inputmode="tel" style="width:100%;margin-bottom:6px"><input id="am_a" placeholder="Area (optional)" style="width:100%;margin-bottom:6px"><input id="am_e" placeholder="Email (optional)" style="width:100%;margin-bottom:8px"><button onclick="addForm()">Add member</button></div>
  <div class="card"><b>Delete everything</b><p class="mut">Removes the list, all tags and settings. Cannot be undone.</p><div class="row"><input id="wipe" placeholder="Type DELETE"><button class="r" onclick="wipe()">Delete everything</button></div></div>`}
 };
 function tapIt(i,s){const prev=tg(i);UI.hist.push({i,prev:{...prev}});if(UI.hist.length>50)UI.hist.shift();if(s)setT(i,{s,sk:0});else setT(i,{sk:1})}
@@ -332,6 +352,11 @@ async function mailBatch(want){if(UI.mrun)return{error:"A batch is already sendi
  UI.mrun=1;let n=0,why="";
  for(const i of idx){UI.mbusy=`Sending ${n+1} of ${idx.length}…`;render();try{await mcp.callTool("Gmail","send_message",{to:[M[i].e],subject:(UI.msub||"A quick note from "+cand()),body:mailBody(i)});setT(i,{ed:todayS()});n++}catch(e){why=`Stopped after ${n} sent. `+({needs_reauth:"Open the script and allow email again.",server_not_connected:"Connect this phone first.",approval_required:"Allow the page to use Gmail when asked."}[e&&e.code]||("Error: "+((e&&(e.message||e.code))||"unknown")+". Check the campaign Gmail Sent folder before retrying; the last email may have gone out."));break}await new Promise(r=>setTimeout(r,1200))}
  UI.mrun=0;UI.mbusy="";render();return{n,why}}
+function ini(n){const w=String(n||"?").trim().split(/\s+/);return((w[0]||"?")[0]+(w.length>1?w[w.length-1][0]:"")).toUpperCase()}
+function heroTop(dv){const hr=new Date(Date.now()+19800000).getUTCHours(),gr=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening",nm=(ST.cand||"").split(" ")[0],T=+ST.target||0,to=(+ST.turnout||65)/100,need=T&&to?Math.ceil(T/to):0;let f=0;M.forEach((m,i)=>{if(tg(i).s>=4)f++});const p=need?Math.min(100,Math.round(100*f/need)):0;
+ return`<div class="top"><div class="tg">${gr}${nm?", "+esc(nm):""}</div>${dv>0?`<div class="tn"><b>${dv}</b> ${dv==1?"day":"days"} to go</div>`:`<div class="tn">Voting is open</div>`}${need&&M.length?`<div class="tbar"><i style="width:${p}%"></i></div><div class="tm">${f.toLocaleString()} of ${need.toLocaleString()} supporters needed for your number</div>`:""}</div>`}
+function mailBtn(){return UI.mailAsk?`<div class="acts" style="margin-left:34px"><button onclick="mailTap()">Send ${UI.mailAsk} emails now</button> <button class="o" onclick="UI.mailAsk=0;chatUpd()">Cancel</button></div>`:""}
+function mailTap(){const n=UI.mailAsk;UI.mailAsk=0;chatUpd();if(!n)return;botSay("Sending "+n+" emails from the campaign Gmail. This takes a few minutes; I will tell you when it is done.");mailBatch(n).then(r=>botSay(r.n+" emails sent."+(r.why?" "+r.why:""))).catch(e=>botSay("Email sending failed: "+(e&&e.message||e)))}
 async function mailGo(){if(!UI.mconf){UI.mconf=1;render();return}UI.mconf=0;const r=await mailBatch(20);UI.msg=r.why&&r.n==0?r.why:(r.why||r.n+" emails sent.");render()}
 async function briefGo(){UI.bbusy=1;render();const t=taggedIdx(),td=todayS();let unt=0,uns=0,rep=0,sup=0;M.forEach((m,i)=>{const x=tg(i);if(!x.s&&!x.sk)unt++;if(m.k&&!x.sd&&!x.dnc&&x.s!=1&&x.s!=2)uns++;if(x.sd&&!x.s&&!x.sk)rep++;if(x.s>=4&&!x.v)sup++});
  const areas={};t.forEach(i=>{const a=M[i].a||"(none)";(areas[a]??={n:0,f:0})&&(areas[a].n++,areas[a].f+=tg(i).s>=4?1:0)});const weak=Object.entries(areas).filter(([a,o])=>o.n>=30).sort((a,b)=>a[1].f/a[1].n-b[1].f/b[1].n).slice(0,3).map(([a,o])=>({area:a,tagged:o.n,forOrLeaning:o.f}));
@@ -353,7 +378,7 @@ function nextStep(){let rep=0,unt=0,uns=0,und=0,vote=0;const td=todayS();M.forEa
  if(unt)return["Mark who is with you",unt+" not marked yet. One tap each.","tap","Start marking"];
  return["You are up to date","Tell TARS about anyone you met.","today","Refresh"]}
 V.today=()=>{const n=nextStep(),t=taggedIdx(),sup=t.filter(i=>tg(i).s>=4).length,und=t.filter(i=>tg(i).s==3).length,dv=daysToVote();
- return`<h1>${dv>0?dv+" days to go":"Voting is open"}</h1>
+ return`${heroTop(dv)}
  <div class="card do"><div class="mut">Do this now</div><div class="big">${n[0]}</div><p>${n[1]}</p><button style="width:100%;padding:16px;font-size:18px" onclick="location.hash='${n[2]}'">${n[3]}</button></div>
  ${M.length?`<div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div class="card tile"><b>${sup}</b><span>with you</span></div><div class="card tile"><b>${und}</b><span>undecided</span></div><div class="card tile"><b>${M.length-t.length}</b><span>not known yet</span></div></div>`:""}
  <div class="row"><button class="o" style="flex:1;padding:14px" onclick="openSheet()">Tell TARS something</button><button class="o" style="flex:1;padding:14px" onclick="location.hash='help'">Help me</button></div>`};
@@ -376,14 +401,21 @@ function dash(){if(!M.length)return"";const n=M.length,td=todayS(),c={5:0,4:0,3:
  <div class="card dash"><b>Last 7 days</b><div class="week">${days.map((d,k)=>`<div><div class="cols"><i style="height:${p(ms[k],peak)}%;background:var(--a)" title="${ms[k]} messaged"></i><i style="height:${p(cs[k],peak)}%;background:var(--g)" title="${cs[k]} called"></i></div><span>${+d.slice(8)}</span><small>${ms[k]}·${cs[k]}</small></div>`).join("")}</div><p class="mut"><span style="color:var(--a)">■</span> messaged &nbsp; <span style="color:var(--g)">■</span> called (latest call per member)</p></div>
  <div class="card dash"><b>What members care about</b>${ti.length?ti.map(([k,v])=>`<div class="line"><div class="k"><span>${esc(k)}</span><span>${v}</span></div><div class="bar"><i style="width:${p(v,ti[0][1])}%;background:var(--a)"></i></div></div>`).join(""):`<p class="mut">Nothing recorded yet. Tell TARS what members complain about.</p>`}</div>
  <div class="card dash wide"><b>Largest areas</b>${top.map(([a,r])=>`<div class="line"><div class="k"><span>${esc(a)}</span><span>${r.f+r.u+r.o} of ${r.n} known · ${r.f} with you</span></div>${bar(r,r.n)}</div>`).join("")}<p><a href="#numbers">All areas and numbers</a></p></div></div>`}
+
+function pipeline(dv){let und=0,wait=0,unm=0,dnc=0,nv=0,sup=0;const ar={};M.forEach((m,i)=>{const t=tg(i);if(t.s==3)und++;if(t.sd&&!t.s&&!t.sk)wait++;if(!t.s&&!t.sk)unm++;if(t.dnc)dnc++;if(t.s>=4){sup++;if(!t.v)nv++}const a=m.a||"(no area)";(ar[a]??={n:0,k:0,f:0,o:0}).n++;if(t.s){ar[a].k++;if(t.s>=4)ar[a].f++;if(t.s<=2)ar[a].o++}});
+ const weak=Object.entries(ar).filter(([a,o])=>o.n>=30&&o.k>=10).map(([a,o])=>[a,o.f/o.k,o.k]).sort((x,y)=>x[1]-y[1])[0],cold=Object.entries(ar).filter(([a,o])=>o.n>=30).map(([a,o])=>[a,o.k/o.n,o.n-o.k]).sort((x,y)=>x[1]-y[1])[0];
+ const tile=(b,l,go)=>`<a class="ptile" href="#${go}"><b>${b.toLocaleString()}</b><span>${l}</span></a>`;
+ const gotv=dv<=3?`<div class="card upnext" style="border:1px solid rgba(255,214,10,.35)"><div class="k" style="color:var(--y)">Get out the vote</div><div class="big">${nv.toLocaleString()} supporters have not voted</div><p>${dv>0?"Voting opens in "+dv+" "+(dv==1?"day":"days")+". Line up reminders now.":"Voting is open. Remind them, then mark who has voted."}</p><button onclick="location.hash='votes'">Open voting day</button></div>`:"";
+ return gotv+`<h2>Canvassing</h2><div class="pgrid">${tile(und,"Undecided members to win over","calls")}${tile(wait,"Replies waiting","send")}${tile(unm,"Not yet canvassed","tap")}${tile(sup,"Supporters, "+nv.toLocaleString()+" yet to vote","votes")}</div>
+ ${weak||cold?`<div class="card tight">${weak?`<div>Weakest area: <b>${esc(weak[0])}</b> <span class="mut">(${Math.round(100*weak[1])}% of ${weak[2]} known are with you)</span></div>`:""}${cold?`<div style="margin-top:${weak?6:0}px">Least known area: <b>${esc(cold[0])}</b> <span class="mut">(${cold[2].toLocaleString()} members not marked yet)</span></div>`:""}</div>`:""}${dnc?`<p class="mut" style="margin:0 4px 12px;font-size:13px">${dnc} member${dnc==1?"":"s"} marked do not contact.</p>`:""}`}
 V.today=()=>{if(!M.length)return baseToday()+`<div class="card"><b>Want to see it first?</b><p class="mut">Preview the dashboard with made-up members. Nothing is saved.</p><button class="o" onclick="demoStart()">See it with sample data</button></div>`;const x=nextStep(),dv=daysToVote();
- return`<h1>${dv>0?dv+" days to go":"Voting is open"}</h1><div class="card do"><div class="mut">Do this now</div><div class="big">${x[0]}</div><p>${x[1]}</p><button style="width:100%;padding:14px" onclick="location.hash='${x[2]}'">${x[3]}</button></div>
+ return`${heroTop(dv)}<div class="card do"><div class="mut">Do this now</div><div class="big">${x[0]}</div><p>${x[1]}</p><button style="width:100%;padding:14px" onclick="location.hash='${x[2]}'">${x[3]}</button></div>
  <div class="row"><button class="o" style="flex:1" onclick="openSheet()">Tell TARS something</button><button class="o" style="flex:1" onclick="location.hash='help'">Help me</button><button class="o" style="flex:1" onclick="briefGo()" ${UI.bbusy?"disabled":""}>${UI.bbusy?"Writing…":"Today's brief"}</button></div>
  ${UI.brief&&UI.brief.d==td0()?`<div class="card" style="white-space:pre-wrap">${esc(UI.brief.t)}</div>`:""}${dash()}`};
 function td0(){return todayS()}
 V.mail=()=>{if(!M.length)return`<h1>Email</h1><div class="card">Add the club list in <a href="#setup">Setup</a> first.</div>`;
- const who=M.map((m,i)=>i).filter(i=>{const t=tg(i);return/^\S+@\S+\.\S+$/.test(M[i].e||"")&&!t.dnc&&t.s!=1&&t.s!=2&&!t.ed});
- return`<h1>Email</h1><p class="s">Sends from the campaign Google account, at most 20 per press and about 100 a day.</p>${who.length?`<div class="card"><p>${who.length.toLocaleString()} members waiting for an email.</p><input style="width:100%" placeholder="Subject" value="${esc(UI.msub||"A quick note from "+cand())}" oninput="UI.msub=this.value"><div class="msg" style="white-space:pre-wrap">${esc(mailBody(who[0]))}</div><button onclick="mailGo()" ${UI.mbusy?"disabled":""}>${UI.mbusy||(UI.mconf?"Press again to send "+Math.min(20,who.length)+" emails":"Send to next "+Math.min(20,who.length))}</button></div>`:`<div class="card">No one is waiting. Members need an email address in the list.</div>`}`};
+ const who=M.map((m,i)=>i).filter(i=>{const t=tg(i);return/^\S+@\S+\.\S+$/.test(M[i].e||"")&&!t.dnc&&t.s!=1&&t.s!=2&&!t.ed});const mo=todayS().slice(0,7);let sentM=0;for(let i=0;i<M.length;i++)if((tg(i).ed||"").startsWith(mo))sentM++;
+ return`<h1>Email</h1><p class="s">Sends from the campaign Google account, at most 20 per press and about 100 a day. Sent today: <b>${mailSentToday()}</b> of 100. This month: <b>${sentM}</b>.</p>${who.length?`<div class="card"><p>${who.length.toLocaleString()} members waiting for an email.</p><input style="width:100%" placeholder="Subject" value="${esc(UI.msub||"A quick note from "+cand())}" oninput="UI.msub=this.value"><div class="msg" style="white-space:pre-wrap">${esc(mailBody(who[0]))}</div><button onclick="mailGo()" ${UI.mbusy?"disabled":""}>${UI.mbusy||(UI.mconf?"Press again to send "+Math.min(20,who.length)+" emails":"Send to next "+Math.min(20,who.length))}</button></div>`:`<div class="card">No one is waiting. Members need an email address in the list.</div>`}`};
 const HOWTO="\nIf asked how to use the app, answer from this only: "+HELP.map(x=>x.join(" ")).join(" | ");
 const AV=`<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#f3e3c8"/><path d="M8 64c2-15 13-21 24-21s22 6 24 21z" fill="#2f4a5a"/><path d="M26 43l6 9 6-9z" fill="#fff"/><circle cx="32" cy="29" r="13" fill="#d9a77a"/><path d="M19 28c0-11 7-16 13-16s13 5 13 16c-3-5-8-7-13-7s-10 2-13 7z" fill="#2b2420"/><g fill="none" stroke="#2b2420" stroke-width="1.6"><circle cx="26.5" cy="30" r="4.2"/><circle cx="37.5" cy="30" r="4.2"/><path d="M30.7 30h2.6"/></g><circle cx="26.5" cy="30" r="1.2" fill="#2b2420"/><circle cx="37.5" cy="30" r="1.2" fill="#2b2420"/><path d="M27 37q5 4 10 0" fill="none" stroke="#7a3f2a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const bot=()=>ST.bot||"TARS";
@@ -399,15 +431,15 @@ function chrome(){const f=$("#mfab");if(!f.firstChild)f.innerHTML=AV;$("#mav").i
 /* ---------- assistant ---------- */
 function chatHtml(){const m=UI.chat||[];const hr=new Date(Date.now()+19800000).getUTCHours();const gr=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
  const hello=`<div class="aiw"><div class="av">${AV}</div><div class="bub ai">${gr}${ST.cand?", "+esc(ST.cand.split(" ")[0]):""}. I'm ${esc(bot())}. Tell me what happened today, in any language, typed or spoken, and I'll keep the records. Or ask me what to do next.</div></div><div class="chips" style="margin-left:34px">${["Spoke to Mr Patil in Baner. He's with us.","What should I do today?","Who should I call first?"].map(x=>`<button class="o" onclick="setCin(this.textContent)">${esc(x)}</button>`).join("")}</div>`;
- if(!m.length&&!UI.cbusy)return hello;
- return hello.replace(/<div class="chips".*$/,"")+m.map((x,k)=>x.role=="user"?`<div class="bub me" style="margin-left:auto">${esc(x.content)}</div>`:`<div class="aiw"><div class="av">${AV}</div><div class="bub ai">${esc(String(x.content).replace(/\*\*|__|`/g,"").replace(/^#+\s*/gm,""))}</div></div>${(x.acts||[]).map((a,j)=>`<div class="acts" style="margin-left:34px">✓ ${esc(a.txt)} ${a.undone?"(undone)":`<button class="o" onclick="undoAct(${k},${j})">Undo</button>`}</div>`).join("")}`).join("")+(UI.cbusy?`<div class="aiw"><div class="av">${AV}</div><div class="bub ai mut">${esc(bot())} is working on it…</div></div>`:"")}
+ if(!m.length&&!UI.cbusy)return hello+mailBtn();
+ return hello.replace(/<div class="chips".*$/,"")+m.map((x,k)=>x.role=="user"?`<div class="bub me" style="margin-left:auto">${esc(x.content)}</div>`:`<div class="aiw"><div class="av">${AV}</div><div class="bub ai">${esc(String(x.content).replace(/\*\*|__|`/g,"").replace(/^#+\s*/gm,""))}</div></div>${(x.acts||[]).map((a,j)=>`<div class="acts" style="margin-left:34px">✓ ${esc(a.txt)} ${a.undone?"(undone)":`<button class="o" onclick="undoAct(${k},${j})">Undo</button>`}</div>`).join("")}`).join("")+mailBtn()+(UI.cbusy?`<div class="aiw"><div class="av">${AV}</div><div class="bub ai mut">${esc(bot())} is working on it…</div></div>`:"")}
 function chatUpd(){const el=document.getElementById("chatlog");if(el){el.innerHTML=chatHtml();el.scrollTop=el.scrollHeight}}
 function undoAct(k,j){const a=UI.chat[k].acts[j];if(a.undone)return;TG[a.i]=a.prev;Store.setTag(a.i,a.prev).catch(wErr);a.undone=true;chatUpd()}
 const fm=i=>({idx:i,name:M[i].n,area:M[i].a,phoneEnds:last10(M[i].p).slice(-4),inHisContacts:!!M[i].k,stance:tg(i).s?SL[tg(i).s]:"not tagged",issue:tg(i).i||"",note:tg(i).nt||""});
 function actSet(i,patch,txt){const prev={...tg(i)};UI.turn.push({i,prev,txt});const o={...prev,...patch};TG[i]=o;Store.setTag(i,o).catch(wErr)}
 function tools(){return[
- {name:"find_members",description:"Search the member list by name (partial, case-insensitive) and optionally by area. Returns up to 8 matches and the total count. Always use this before changing anyone.",inputSchema:{type:"object",properties:{name:{type:"string"},area:{type:"string"}},required:["name"]},
-  async execute({name,area}){const q=String(name||"").toLowerCase().trim(),a=String(area||"").toLowerCase().trim();if(!q)return{error:"empty name"};const hit=[];M.forEach((m,i)=>{if(m.n.toLowerCase().includes(q)&&(!a||(m.a||"").toLowerCase().includes(a)))hit.push(i)});return{total:hit.length,matches:hit.slice(0,8).map(fm)}}},
+ {name:"find_members",description:"Search the member list by name (partial, case-insensitive) and optionally by area. Returns up to 8 matches and the total count. Always use this before changing anyone.",inputSchema:{type:"object",properties:{name:{type:"string"},area:{type:"string"},phoneEnds:{type:"string",description:"last 2 to 4 digits of the phone, to tell apart members with the same name"}},required:["name"]},
+  async execute({name,area,phoneEnds}){const q=String(name||"").toLowerCase().trim(),a=String(area||"").toLowerCase().trim(),pe=String(phoneEnds||"").replace(/\D/g,"");if(!q)return{error:"empty name"};const hit=[];M.forEach((m,i)=>{if(m.n.toLowerCase().includes(q)&&(!a||(m.a||"").toLowerCase().includes(a))&&(!pe||last10x(m.p).endsWith(pe)))hit.push(i)});return{total:hit.length,matches:hit.slice(0,8).map(fm)}}},
  {name:"tag_member",description:"Set a member's stance and, ONLY if the person named it, their top issue (never guess an issue). Stance: 5 supporter, 4 leaning for, 3 undecided, 2 leaning against, 1 opposed. Only call when exactly one member is identified and the person clearly stated the stance.",inputSchema:{type:"object",properties:{idx:{type:"integer"},stance:{type:"integer",minimum:1,maximum:5},issue:{type:"string",enum:ISS}},required:["idx","stance"]},
   async execute({idx,stance,issue}){const m=M[idx];if(!m||![1,2,3,4,5].includes(stance))return{error:"bad idx or stance"};const prevS=tg(idx).s;actSet(idx,{s:stance,sk:0,...(issue&&ISS.includes(issue)?{i:issue}:{}),ai:1},`${m.n}: ${SL[stance]}${issue?", cares about "+issue:""}`);return{ok:true,name:m.n,stance:SL[stance],previousStance:prevS?SL[prevS]:null}}},
  {name:"add_note",description:"Append a short free-text note to a member (what was said, preferences, follow-up).",inputSchema:{type:"object",properties:{idx:{type:"integer"},note:{type:"string"}},required:["idx","note"]},
@@ -422,12 +454,15 @@ function tools(){return[
   async execute(){const td=todayS();let unt=0,uns=0,rep=0,sup=0;M.forEach((m,i)=>{const t=tg(i);if(!t.s&&!t.sk)unt++;if(m.k&&!t.sd&&t.s!=1&&t.s!=2)uns++;if(t.sd&&!t.s&&!t.sk)rep++;if(t.s>=4&&!t.v)sup++});return{members:M.length,knownInContacts:knownN(),untaggedToTap:unt,knownNotYetMessaged:uns,repliesWaitingToRecord:rep,supportersNotVotedYet:opens()?sup:null,daysToVote:daysToVote(),votingOpen:opens(),screens:{tap:"Tap",send:"Send (WhatsApp links and replies)",calls:"Calls",votes:"Votes"}}}},
  {name:"top_calls",description:"The top members to call now (undecided first, then leaning for, then supporters; longest since contact first).",inputSchema:{type:"object",properties:{n:{type:"integer"}}},
   async execute({n}){const td=todayS(),r=[];M.forEach((m,i)=>{const t=tg(i);if((t.s==3||t.s==4||t.s==5)&&!t.v){const gap=t.cd?daysBetween(t.cd,td):15;r.push([({3:40,4:30,5:10}[t.s])+Math.min(gap,20)+(t.cd==td?-100:0),i])}});r.sort((a,b)=>b[0]-a[0]);return r.slice(0,Math.min(n||5,10)).map(x=>fm(x[1]))}},
- {name:"send_emails",description:"Send personalised campaign emails from the campaign Gmail account to members who have an email address and have not been emailed, skipping anyone opposed, leaning against or marked do-not-contact. Hard limit 100 per day. ALWAYS call first with confirmed=false to get the counts, tell the person exactly how many will go and from the campaign Gmail account, and call again with confirmed=true ONLY after they clearly say yes in this chat.",inputSchema:{type:"object",properties:{count:{type:"integer",description:"how many to send, up to 100"},confirmed:{type:"boolean"}},required:["count"]},
-  async execute({count,confirmed}){const pool=mailPool().length,sent=mailSentToday(),room=Math.max(0,MAIL_DAY-sent),n=Math.min(Math.max(parseInt(count)||0,0),room,pool);if(UI.mrun)return{error:"A batch is already sending."};if(!n)return{willSend:0,eligible:pool,sentToday:sent,dailyLimit:MAIL_DAY};
-   if(!confirmed)return{needsConfirmation:true,willSend:n,eligible:pool,sentToday:sent,dailyLimit:MAIL_DAY,from:"the campaign Gmail account",askThePerson:"Send "+n+" emails now?"};
-   mailBatch(n).then(r=>botSay(r.n+" of "+n+" emails sent from the campaign Gmail."+(r.why?" "+r.why:""))).catch(e=>botSay("Email sending failed: "+(e&&e.message||e)));return{started:true,willSend:n,note:"Sending in the background, takes a few minutes. Tell the person it started."}}},
+ {name:"send_emails",description:"Prepare personalised campaign emails (from the campaign Gmail account) to members who have an email address and have not been emailed, skipping anyone opposed, leaning against or marked do-not-contact. Hard limit 100 per day. This does NOT send: it shows the person a Send button, and only their tap sends. Tell them how many will go.",inputSchema:{type:"object",properties:{count:{type:"integer",description:"how many to send, up to 100"}},required:["count"]},
+  async execute({count}){const pool=mailPool().length,sent=mailSentToday(),room=Math.max(0,MAIL_DAY-sent),n=Math.min(Math.max(parseInt(count)||0,0),room,pool);if(UI.mrun)return{error:"A batch is already sending."};if(!n)return{willSend:0,eligible:pool,sentToday:sent,dailyLimit:MAIL_DAY};
+   UI.mailAsk=n;chatUpd();return{needsConfirmation:true,willSend:n,eligible:pool,sentToday:sent,dailyLimit:MAIL_DAY,from:"the campaign Gmail account",note:"A Send button is now shown to the person under your reply. You cannot send emails yourself. Tell them how many will go and to press the button."}}},
  {name:"go_to",description:"Open a screen for the user. Screens: today, tap, send, calls, votes, numbers, setup.",inputSchema:{type:"object",properties:{screen:{type:"string",enum:["today","tap","send","calls","votes","numbers","setup"]}},required:["screen"]},
   async execute({screen}){UI.goto=screen;return{ok:true}}},
+ {name:"add_member",description:"Add one new member who is missing from the list. Needs a name and a 10-digit phone. Use when the person gives you a new contact to add.",inputSchema:{type:"object",properties:{name:{type:"string"},phone:{type:"string"},area:{type:"string"},email:{type:"string"}},required:["name","phone"]},
+  async execute({name,phone,area,email}){return await addMember(name,phone,area,email)}},
+ {name:"edit_note",description:"Replace a member's whole note with new text, or delete it by passing an empty string. Use only when the person asks to change or remove a note.",inputSchema:{type:"object",properties:{idx:{type:"integer"},note:{type:"string"}},required:["idx","note"]},
+  async execute({idx,note}){const m=M[idx];if(!m)return{error:"bad idx"};const nt=String(note||"").trim().slice(0,500);actSet(idx,{nt},nt?`Note changed for ${m.n}`:`Note deleted for ${m.n}`);return{ok:true}}},
  {name:"do_not_contact",description:"Mark a member as do-not-contact (they asked not to be messaged). Use when a member says stop, unsubscribe or don't message me.",inputSchema:{type:"object",properties:{idx:{type:"integer"}},required:["idx"]},async execute({idx}){const m=M[idx];if(!m)return{error:"bad idx"};actSet(idx,{dnc:1},`${m.n}: do not contact`);return{ok:true}}},
  {name:"set_candidate_name",description:"Set the candidate name used in messages.",inputSchema:{type:"object",properties:{name:{type:"string"}},required:["name"]},
   async execute({name}){ST={...ST,cand:String(name).slice(0,60)};Store.saveSettings(ST).catch(wErr);return{ok:true}}}]}
@@ -543,14 +578,17 @@ V.import=()=>{if(!M.length)return`<h1>Import chats</h1><div class="card">Add the
  <div class="row" style="margin-top:8px"><button class="g" onclick="importApply()" ${nsave?"":"disabled"}>Save ${nsave} tags</button><button class="o" onclick="UI.pp=null;render()">Discard</button></div></div>`:""}
  ${UI.lastBulk&&UI.lastBulk.length?`<div class="card">Last import saved ${UI.lastBulk.length} tags. <button class="o" onclick="importUndo()">Undo it</button></div>`:""}`};
 function targetsCard(){const n=M.length,to=(+ST.turnout||65)/100,w=(+ST.win||30)/100,T=+ST.target||0;
- let f=0,u=0,known=0,sent=0;M.forEach((m,i)=>{const t=tg(i),s=t.s||0;if(s>=4)f++;else if(s==3)u++;if(s)known++;if(t.sd)sent++});
+ let f=0,u=0,known=0,sent=0,replied=0,voted=0;M.forEach((m,i)=>{const t=tg(i),s=t.s||0;if(s>=4)f++;else if(s==3)u++;if(s)known++;if(t.sd){sent++;if(s)replied++}if(t.v)voted++});
  const dl=Math.max(1,daysToVote()),exp=Math.round(n*to),secured=Math.round(f*to),proj=Math.round(f*to+u*w*to),need=to?Math.ceil(T/to):0,gap=Math.max(0,need-f),perDay=Math.ceil(gap/dl);
  const tagDay=Math.ceil((n-known)/dl),msgDay=Math.ceil(Math.max(0,n-sent)/dl),callDay=Math.ceil(u/dl),pc=(a,b)=>b?Math.min(100,Math.round(100*a/b)):0,L=v=>v.toLocaleString();
- return`<div class="card dash targets"><b>The race to the number</b>
+ const nm=(ST.cand||"").split(" ")[0],tdy=todayS();let tt=0,cc=0;M.forEach((m,i)=>{const t=tg(i);if(t.sd==tdy)tt++;if(t.cd==tdy)cc++});
+ const warm=!known?`Every campaign starts with one yes${nm?", "+esc(nm):""}. Tag your first supporter today and the numbers below come alive.`:proj>=T&&T?`You are ahead of your number${nm?", "+esc(nm):""}. Keep the supporters warm and make sure they vote.`:tt+cc?`Good work today: ${tt} members reached, ${cc} calls. ${L(f)} supporters so far.`:`${L(f)} supporters so far. The next small step is the one at the top of this page.`;
+ return`<div class="card dash targets"><p style="margin:0 0 10px;font-size:15px">${warm}</p><b>The race to the number</b>
  <div class="tgrid"><div><small>Expected to vote</small><strong>${L(exp)}</strong><span class="mut">of ${L(n)} members at ${Math.round(to*100)}% turnout</span></div><div><small>Votes you need</small><strong>${L(T)}</strong><span class="mut">two-way race: ${L(Math.floor(exp/2)+1)}. Set yours in Setup.</span></div><div><small>Likely votes now</small><strong>${L(secured)}</strong><span class="mut">supporters x turnout</span></div><div><small>Projected</small><strong class="${proj>=T?"ok":"thin"}">${L(proj)}</strong><span class="mut">with ${Math.round(w*100)}% of undecided won over</span></div></div>
  <div class="line"><div class="k"><span>Supporters: ${L(f)} of ${L(need)} needed</span><span>${pc(f,need)}%</span></div><div class="bar tall"><i style="width:${pc(f,need)}%;background:var(--g)"></i></div></div>
  <p><b>${proj>=T?"On track on your assumptions.":"Behind by "+L(T-proj)+" votes on your assumptions."}</b> ${gap?`You need ${L(gap)} more supporters, about <b>${L(perDay)} a day</b> for ${dl} ${dl==1?"day":"days"}.`:"Supporter target reached on current records."}</p>
  <div class="tgrid small"><div><small>Today: tag</small><strong>${L(tagDay)}</strong></div><div><small>Today: message</small><strong>${L(msgDay)}</strong></div><div><small>Today: call undecided</small><strong>${L(callDay)}</strong></div></div>
+ <div class="tgrid small"><div><small>Contacted</small><strong>${L(sent)}</strong></div><div><small>Replied (tagged)</small><strong>${L(replied)}</strong></div><div><small>Supporters</small><strong>${L(f)}</strong></div><div><small>Voted</small><strong>${L(voted)}</strong></div></div>
  <p class="mut">Targets come from your own settings, not a forecast. Change turnout, votes needed and conversion in Setup.</p></div>`}
 function demoData(){let s=12345;const r=()=>((s=(s*1664525+1013904223)>>>0)/4294967296);
  const AR=["Camp","Koregaon Park","Aundh","Kalyani Nagar","Deccan","Baner","Kothrud","Viman Nagar"],AW=[.2,.15,.14,.13,.12,.1,.09,.07],F=["Rohan","Anita","Vikram","Sunita","Imran","Meera","Arjun","Neha","Sanjay","Priya","Kabir","Divya","Rahul","Kavita","Amit","Pooja","Nitin","Sneha","Farhan","Alka"],La=["Kulkarni","Joshi","Patil","Shaikh","Deshmukh","Mehta","Iyer","Khan","Bhosale","Gokhale","Nair","Sharma","Pawar","Jadhav","Kapoor","Dsouza"];
@@ -564,6 +602,71 @@ function demoData(){let s=12345;const r=()=>((s=(s*1664525+1013904223)>>>0)/4294
 function demoStart(){const d=demoData();UI.demo=1;M=d.m;TG=d.t;ST={cand:"Sample Candidate",target:1300,turnout:65,win:30,facts:"",bot:ST.bot};
  Store={kind:"demo",async setTag(){},async saveSettings(){},async writeList(){},async loadTags(){return{}},subscribe(){},async wipe(){}};UI.loaded=true;location.hash="today";render()}
 function demoStop(){location.reload()}
+
+/* ===== Home and tab bar, v2 ===== */
+const IC={today:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',calls:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',send:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',ask:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>',add:'<circle cx="10" cy="8" r="3.5"/><path d="M3 20a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',imp:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',brief:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+function ring(p,col,val,lab){const r=40,C=2*Math.PI*r,o=C*(1-Math.max(0,Math.min(1,p)));return`<div class="rg"><svg viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="${r}"/><circle class="fg" cx="50" cy="50" r="${r}" stroke="${col}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${o.toFixed(1)}"/></svg><div class="num">${val}</div><div class="lab">${lab}</div></div>`}
+function dayPlan(){const n=M.length,td=todayS(),dl=Math.max(1,daysToVote());let sent=0,u=0,mToday=0,cToday=0,f=0;M.forEach((m,i)=>{const t=tg(i);if(t.sd)sent++;if(t.s==3)u++;if(t.s>=4)f++;if(t.sd==td)mToday++;if(t.cd==td)cToday++});
+ const to=(+ST.turnout||65)/100,T=+ST.target||0,need=T&&to?Math.ceil(T/to):0;return{mT:Math.ceil(Math.max(0,n-sent+mToday)/dl),mD:mToday,cT:Math.ceil((u+cToday)/dl),cD:cToday,f,need}}
+function ratio(d,t){return t>0?d/t:1}
+const _render=render;render=function(){_render();try{const v=(location.hash||"#today").slice(1),PRI=["today","calls","send","help"],L={today:"Home",calls:"People",send:"Messages",help:"Help"},b=document.getElementById("bnav");if(b)b.innerHTML=PRI.map(a=>`<a href="#${a}" class="${a==(V[v]?v:"today")?"on":""}">${svg(a)}<span>${L[a]}</span></a>`).join("")+`<a href="javascript:void(0)" onclick="toggleMore()" class="${PRI.includes(V[v]?v:"today")?"":"on"}">${svg("more")}<span>More</span></a>`}catch(e){}};
+
+/* ===== v3 structure after MiniVAN (work the list, contact sheet) and Ecanvasser (activity home) ===== */
+IC.people='<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.5a6 6 0 0 1 3 5.5"/>';IC.back='<path d="M15 5l-7 7 7 7"/>';IC.wa='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/>';IC.tel='<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>';IC.mailx='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
+const SDOT={5:"#2fbf71",4:"#8bd450",3:"#f5b83d",2:"#f08a3c",1:"#ef5350"};
+const hue=n=>{let h=0;for(const c of String(n||"?"))h=(h*31+c.charCodeAt(0))%360;return h};
+const avc=n=>`<span class="av2" style="background:hsl(${hue(n)} 55% 30%);border-color:hsl(${hue(n)} 55% 42%);color:hsl(${hue(n)} 90% 88%)">${esc(ini(n))}</span>`;
+function lastTouch(t){return t.cd?"called "+t.cd.slice(5):(t.sd?"messaged "+t.sd.slice(5):"not contacted yet")}
+function prow(i){const m=M[i],t=tg(i);return`<button class="prow" onclick="openContact(${i})">${avc(m.n)}<span class="pm"><b>${esc(m.n)}</b><small>${esc(m.a||"")}${m.a?" · ":""}${lastTouch(t)}${t.dnc?" · do not contact":""}</small></span>${t.s?`<span class="spill" style="background:${SDOT[t.s]}22;color:${SDOT[t.s]}">${SL[t.s]}</span>`:`<span class="spill" style="background:#ffffff12;color:#9aa3b2">New</span>`}</button>`}
+function callRank(area){const td=todayS(),r=[];for(let i=0;i<M.length;i++){const t=tg(i);if(t.s!=3&&t.s!=4&&t.s!=5||t.v||t.dnc)continue;if(area&&M[i].a!=area)continue;const gap=t.cd?daysBetween(t.cd,td):15;r.push([({3:40,4:30,5:10}[t.s])+Math.min(gap,20)+(t.cd==td?-100:0),i])}return r.sort((a,b)=>b[0]-a[0]).map(x=>x[1])}
+function peopleFilter(f,q,area){let L=[];if(f=="call")L=callRank(area);else{for(let i=0;i<M.length;i++){const t=tg(i);let ok=false;if(f=="all")ok=true;else if(f=="und")ok=t.s==3;else if(f=="sup")ok=t.s>=4;else if(f=="opp")ok=t.s&&t.s<=2;else if(f=="unm")ok=!t.s&&!t.sk&&!t.dnc;else if(f=="rep")ok=t.sd&&!t.s&&!t.sk;else if(f=="dnc")ok=!!t.dnc;if(ok&&(!area||M[i].a==area))L.push(i)}}
+ if(q){q=q.toLowerCase();L=L.filter(i=>(M[i].n+" "+(M[i].a||"")+" "+M[i].p).toLowerCase().includes(q))}return L}
+const PF=[["call","To call"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["dnc","Do not contact"],["all","Everyone"]];
+V.calls=()=>{if(!M.length)return`<h1>People</h1><div class="card">Add the club list in <a href="#setup">Setup</a> first.</div>`;
+ const f=UI.pf||"call",ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort(),L=peopleFilter(f,UI.pq||"",UI.area||""),cnt=UI.pcount||40;UI.vis=L;
+ return`<h1>People</h1><p class="s">Tap anyone to call, message and record how it went.</p>
+ <input id="pq" class="search" placeholder="Search name, phone or area" value="${esc(UI.pq||"")}" oninput="UI.pq=this.value;UI.pcount=40;render()">
+ <div class="fchips">${PF.map(([k,l])=>`<button class="${k==f?"on":""}" onclick="UI.pf='${k}';UI.pcount=40;render()">${l}</button>`).join("")}</div>
+ <div class="row" style="margin:4px 0 10px"><select onchange="UI.area=this.value;UI.pcount=40;render()"><option value="">All areas</option>${ar.map(a=>`<option ${a==UI.area?"selected":""}>${esc(a)}</option>`).join("")}</select><span class="mut">${L.length.toLocaleString()} ${L.length==1?"person":"people"}</span></div>
+ ${L.slice(0,cnt).map(prow).join("")||`<div class="card">No one here right now.</div>`}${L.length>cnt?`<button class="o" style="width:100%" onclick="UI.pcount=${cnt+40};render()">Show more</button>`:""}`};
+function toast(t){let e=document.getElementById("toast");if(!e){e=document.createElement("div");e.id="toast";document.body.appendChild(e)}e.textContent=t;e.className="show";clearTimeout(toast.k);toast.k=setTimeout(()=>{e.className=""},2200)}
+function openContact(i){UI.cur=i;UI.csList=(UI.vis||[]).slice();if(!UI.csList.includes(i))UI.csList.unshift(i);csShow()}
+function csClose(){const e=document.getElementById("csheet");if(e)e.classList.remove("open");document.body.style.overflow=""}
+function csShow(){let e=document.getElementById("csheet");if(!e){e=document.createElement("div");e.id="csheet";document.body.appendChild(e)}e.innerHTML=csHtml();e.classList.add("open");document.body.style.overflow="hidden"}
+function csNext(adv){const v=UI.csList||[],k=v.indexOf(UI.cur),nx=v[k+1];if(adv){if(nx!=null){UI.cur=nx;csShow();const e=document.getElementById("csheet");if(e)e.scrollTop=0}else{csClose();toast("That was the last one on this list")}}else csShow()}
+function csPrev(){const v=UI.csList||[],k=v.indexOf(UI.cur);if(k>0){UI.cur=v[k-1];csShow()}}
+function csOutcome(s){const i=UI.cur;setT(i,{s,sk:0,cd:todayS()});const P=dayPlan();toast(s>=4?"Nice! "+P.f.toLocaleString()+" supporters"+(P.need?" of "+P.need.toLocaleString():""):"Saved: "+SL[s]);csNext(true)}
+function csNoAnswer(){setT(UI.cur,{cd:todayS()});toast("Marked as called, no answer");csNext(true)}
+function csIssue(k){const t=tg(UI.cur);setT(UI.cur,{i:t.i==ISS[k]?"":ISS[k]});csShow()}
+function csNote(){const v=(document.getElementById("cs_note")||{}).value||"";setT(UI.cur,{nt:v.trim().slice(0,500)});toast("Note saved");csShow()}
+function csDnc(){if(confirm("Never message or email this person again?")){setT(UI.cur,{dnc:1});csNext(true)}}
+function csHtml(){const i=UI.cur,m=M[i],t=tg(i),d=draft(m,t.i,UI.lang||0),p=last10(m.p),pos=(UI.csList||[]).indexOf(i)+1,tot=(UI.csList||[]).length;
+ return`<div class="cs-top"><button class="cs-x" onclick="csClose()" aria-label="Close">${svg("back")}</button><span class="mut">${tot>1?pos+" of "+tot:""}</span><button class="cs-n o" onclick="csPrev()" ${pos>1?"":"disabled"}>Back</button><button class="cs-n o" onclick="csNext(true)">Skip</button></div>
+ <div class="cs-who">${avc(m.n)}<div><div class="cs-name">${esc(m.n)}</div><div class="mut">${esc(m.a||"")}${m.a?" · ":""}${lastTouch(t)}</div></div></div>
+ ${t.s?`<span class="spill big" style="background:${SDOT[t.s]}22;color:${SDOT[t.s]}">${SL[t.s]}${t.i?" · cares about "+esc(t.i):""}</span>`:""}${t.dnc?'<span class="spill big" style="background:#ef535022;color:#ef5350;margin-left:6px">Do not contact</span>':""}
+ <div class="cs-act">${p.length==10&&!t.dnc?`<a class="bigact call" href="tel:+91${p}">${svg("tel")}Call</a>`:""}${validPhone(m)&&!t.dnc?`<a class="bigact wa" target="_blank" rel="noopener" href="${waLink(m,d)}" onclick="setTimeout(()=>setT(${i},{sd:todayS()}),400)">${svg("wa")}WhatsApp</a>`:""}</div>
+ <div class="cs-sec">What to say</div><div class="seg">${["English","Marathi","Hindi"].map((l,k)=>`<button class="${k==(UI.lang||0)?"on":""}" onclick="UI.lang=${k};csShow()">${l}</button>`).join("")}</div><div class="msg" style="white-space:pre-wrap;margin-top:8px">${esc(d)}</div>
+ <div class="cs-sec">How did it go?</div><div class="outs">${[5,4,3,2,1].map(s=>`<button class="out" style="--oc:${SDOT[s]}" onclick="csOutcome(${s})">${SL[s]}</button>`).join("")}<button class="out" style="--oc:#6b7280" onclick="csNoAnswer()">No answer</button></div>
+ <div class="cs-sec">What do they care about?</div><div class="fchips wrap">${ISS.map((x,k)=>`<button class="${t.i==x?"on":""}" onclick="csIssue(${k})">${esc(x)}</button>`).join("")}</div>
+ <div class="cs-sec">Note</div><textarea id="cs_note" rows="3" style="width:100%" placeholder="Anything worth remembering">${esc(t.nt||"")}</textarea><div class="row" style="margin-top:8px"><button class="o" onclick="csNote()">Save note</button><button class="r" onclick="csDnc()">Do not contact</button></div><div style="height:30px"></div>`}
+V.today=()=>{if(!M.length)return baseToday()+`<div class="card"><b>Want to see it first?</b><p class="mut">Preview the whole app with made-up members. Nothing is saved.</p><button class="o" onclick="demoStart()">See it with sample data</button></div>`;
+ const n=nextStep(),dv=daysToVote(),P=dayPlan(),cand=(ST.cand||"").trim(),L=v=>v.toLocaleString(),left=Math.max(0,P.need-P.f),pr=Math.min(100,P.need?Math.round(100*P.f/P.need):0),hr=new Date(Date.now()+19800000).getUTCHours(),gr=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+ let und=0,wait=0,unm=0,nv=0;M.forEach((m,i)=>{const t=tg(i);if(t.s==3)und++;if(t.sd&&!t.s&&!t.sk)wait++;if(!t.s&&!t.sk&&!t.dnc)unm++;if(t.s>=4&&!t.v)nv++});
+ const q=callRank(""),top=q.slice(0,5);UI.vis=q;const lines=String(ST.facts||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).slice(0,3);
+ const st=(c,b,l,go)=>`<a class="stile" style="--tc:${c}" href="#${go}"><b>${L(b)}</b><span>${l}</span></a>`;
+ return`<div class="homehead"><div><div class="mut">${gr}${cand?", "+esc(cand.split(" ")[0]):""}</div><h1>${cand?esc(cand.split(" ")[0])+"'s campaign":"Your campaign"}</h1></div>${dv>0?`<div class="cdchip"><b>${dv}</b><span>${dv==1?"day":"days"} to go</span></div>`:`<div class="cdchip live"><b>LIVE</b><span>voting open</span></div>`}</div>
+ ${dv<=3&&nv?`<div class="card gotv"><b>Get out the vote</b><p>${L(nv)} supporters have not voted yet.</p><button onclick="location.hash='votes'">Open voting day</button></div>`:""}
+ <div class="card goal"><div class="gl"><span>Supporters lined up</span><span><b>${L(P.f)}</b> of ${P.need?L(P.need):"?"} needed</span></div><div class="gbar"><i style="width:${pr}%"></i></div><div class="gm">${P.need?(left?L(left)+" more to reach your number.":"You have the numbers. Now get them to vote."):'Set the votes you need in <a href="#setup">Setup</a>.'}</div></div>
+ <div class="stiles">${st("#f5b83d",und,"Undecided","calls")}${st("#4da3ff",wait,"Replies waiting","send")}${st("#b388ff",unm,"Not marked yet","tap")}</div>
+ <div class="sech"><h2>Your call list</h2><a href="#calls">See everyone</a></div>
+ ${top.map(prow).join("")||`<div class="card">No one to call yet. Mark who is with you first.</div>`}
+ <div class="card upnext" style="margin-top:6px"><div class="k">Do this next</div><div class="big">${n[0]}</div><p>${n[1]}</p><button onclick="location.hash='${n[2]}'">${n[3]}</button></div>
+ <div class="quick"><button onclick="openSheet()"><i>${svg("ask")}</i>Ask TARS</button><button onclick="location.hash='setup'"><i>${svg("add")}</i>Add member</button><button onclick="location.hash='import'"><i>${svg("imp")}</i>Import chats</button><button onclick="briefGo()" ${UI.bbusy?"disabled":""}><i>${svg("brief")}</i>${UI.bbusy?"Writing…":"Briefing"}</button></div>
+ ${UI.brief&&UI.brief.d==td0()?`<div class="card" style="white-space:pre-wrap">${esc(UI.brief.t)}</div>`:""}
+ <div class="card promises"><div class="k">${cand?esc(cand.split(" ")[0])+"'s promises":"The promises"}</div>${lines.length?`<ul>${lines.map(x=>`<li>${esc(x.length>100?x.slice(0,98)+"…":x)}</li>`).join("")}</ul>`:`<p class="mut" style="margin:6px 0 0">Not added yet. TARS only speaks for him using these.</p>`}<a class="edit" href="#setup">${lines.length?"Edit in Setup":"Add promises"}</a></div>
+ <h2>The numbers</h2>${dash()}`};
+
 initStore();initDict();
 </script><style>
 /* ---------- TARS professional dark ---------- */
@@ -629,5 +732,131 @@ a.kpi{display:block;text-decoration:none;color:var(--t);margin:0;padding:12px 14
 .chips button.o[style]{background:#2b4a8f!important;border-color:var(--a)!important;color:#fff!important}
 main .card:has(table){overflow-x:auto}main{overflow-wrap:anywhere}table{overflow-wrap:normal}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}.dgrid{grid-template-columns:1fr}table{font-size:12.5px}th,td{padding:8px 4px}th{letter-spacing:0;font-size:10.5px}}
+.top{background:linear-gradient(135deg,#22356b 0%,#161c33 55%,#13151b 100%);border:1px solid #2f4482;border-radius:20px;padding:18px 18px 16px;margin:0 0 14px;box-shadow:0 10px 32px rgba(0,0,0,.4)}
+.top .tg{color:#aebde6;font-size:14px;letter-spacing:.2px}.top .tn{font-size:17px;color:#d7def2;margin-top:2px}.top .tn b{font-size:54px;font-weight:700;letter-spacing:-1.5px;line-height:1.05;color:#fff;margin-right:4px;font-variant-numeric:tabular-nums}
+.top .tbar{height:8px;border-radius:6px;background:#0c1224;margin-top:12px;overflow:hidden}.top .tbar i{display:block;height:100%;background:linear-gradient(90deg,#4c7ef3,#3fb27f);border-radius:6px;transition:width .6s}.top .tm{font-size:12.5px;color:#9fb0d8;margin-top:7px}
+main .card{border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.22)}main .card.do{background:linear-gradient(135deg,#1b2442,#171a21 70%);border-left:0;border:1px solid #2c3a66}
+main .card.do .big{font-size:22px;font-weight:650;letter-spacing:-.2px}
+.av2{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2c3f7a,#1d2748);color:#cfd9f7;display:inline-grid;place-items:center;font-size:14px;font-weight:650;flex:none;border:1px solid #34478a}
+h1{letter-spacing:-.3px}#bnav a.on{box-shadow:inset 0 0 0 1px #2e3646}
+@media(prefers-reduced-motion:no-preference){main>*{animation:rise .35s ease both}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+/* ===== TARS design system v2: Apple Fitness rings + Things calm. Dark, large titles, grouped cards ===== */
+:root{--bg:#0a0a0c;--c:#1c1c1e;--c2:#2c2c2e;--t:#f5f5f7;--m:#8e8e93;--b:#2c2c2e;--a:#0a84ff;--g:#30d158;--y:#ffd60a;--r:#ff453a;--acc:#0a84ff;color-scheme:dark}
+html,body{background:var(--bg)}
+body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;color:var(--t);letter-spacing:-.1px}
+main{max-width:720px;padding:calc(22px + env(safe-area-inset-top)) 16px 150px}
+h1{font:700 34px/1.1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;letter-spacing:-.8px;margin:6px 0 4px;color:var(--t)}
+h2{font:600 13px/1 -apple-system,"Inter",sans-serif;text-transform:uppercase;letter-spacing:.7px;color:var(--m);margin:26px 4px 10px}
+p.s{color:var(--m);font-size:15px;margin:0 0 18px}
+main .card{background:var(--c);border:0;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:none}
+main .card.do{background:var(--c);border:0;box-shadow:none}
+main .card b{font-weight:600}
+.mut{color:var(--m)}
+button{background:var(--a);color:#fff;border:0;border-radius:14px;min-height:46px;padding:0 20px;font-weight:600;font-size:16px;letter-spacing:-.2px}
+button.o{background:rgba(10,132,255,.16);color:#4da3ff;border:0}
+button.g{background:rgba(48,209,88,.18);color:#4ee07a;border:0}
+button.r{background:rgba(255,69,58,.18);color:#ff7a70;border:0}
+button.y{background:rgba(255,214,10,.18);color:var(--y)}
+button:active{transform:scale(.98);opacity:.9}
+input,select,textarea{background:var(--c2);border:0;border-radius:12px;padding:13px 14px;color:var(--t);font-size:16px}
+input::placeholder,textarea::placeholder{color:#6b6b70}
+.tag,a.tag{background:var(--c2);color:var(--m);border:0;border-radius:99px;padding:4px 11px;font-size:12.5px;font-weight:500}
+a.tag{color:#4da3ff;background:rgba(10,132,255,.14)}
+.msg{background:var(--c2);border:0;border-radius:14px}
+table{width:100%}th{color:var(--m);font-weight:500}td,th{border-color:#2c2c2e}
+.ban{background:#2a2312;color:#ffd60a;border:0}
+/* tab bar */
+#bnav{background:rgba(28,28,30,.78);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border-top:.5px solid rgba(255,255,255,.12);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:500;color:#8e8e93;background:none;padding:5px 2px;border-radius:10px}
+#bnav a svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#bnav a.on{background:none;color:var(--a);box-shadow:none}
+#more.open{background:rgba(44,44,46,.96);border:0;border-radius:18px}
+#mfab{background:var(--a);box-shadow:0 8px 24px rgba(10,132,255,.45);border-radius:99px;font-weight:600}
+nav#nav{background:rgba(28,28,30,.85);border:0}nav#nav a.on{background:rgba(10,132,255,.18);color:#4da3ff}
+/* chat */
+#msheet{background:#0f0f12;border-radius:22px 22px 0 0;box-shadow:0 -10px 50px rgba(0,0,0,.6)}
+#mhead{border:0;padding:16px}.bub{border-radius:20px;padding:10px 14px;font-size:16px}.me{background:var(--a);color:#fff;border-radius:20px 20px 6px 20px}.ai{background:var(--c2);border:0;color:var(--t);border-radius:20px 20px 20px 6px}
+#mfoot{border-top:.5px solid rgba(255,255,255,.1);background:#0f0f12}
+/* home */
+.date{color:var(--m);font-size:15px;margin:0 0 18px}.date b{color:var(--t);font-weight:600}
+.rings{display:flex;justify-content:space-between;gap:6px;text-align:center}
+.rg{flex:1;min-width:0}.rg svg{width:100%;max-width:104px;height:auto;transform:rotate(-90deg)}
+.rg circle{fill:none;stroke-width:11;stroke-linecap:round}.rg .bgc{stroke:#2c2c2e}
+.rg .num{font-size:21px;font-weight:700;letter-spacing:-.5px;margin-top:6px;font-variant-numeric:tabular-nums}.rg .lab{font-size:12.5px;color:var(--m);margin-top:1px}
+.upnext{position:relative;overflow:hidden}.upnext .k{font-size:12px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--a)}
+.upnext .big{font-size:25px;font-weight:700;letter-spacing:-.5px;margin:6px 0 4px;line-height:1.15}.upnext p{margin:0 0 14px;color:var(--m);font-size:16px}
+.upnext button{width:100%;min-height:52px;font-size:17px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:7px;height:auto;padding:14px 4px 11px;background:var(--c);color:var(--t);border-radius:18px;font-size:12.5px;font-weight:500}
+.quick button i{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(10,132,255,.16)}
+.quick button svg{width:22px;height:22px;fill:none;stroke:#4da3ff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.warm{font-size:15.5px;color:var(--t);margin:2px 0 14px}
+.race .big2{font-size:44px;font-weight:700;letter-spacing:-1.5px;line-height:1}
+.dash{background:var(--c);border-radius:20px}
+.tgrid>div{background:var(--c2);border-radius:14px}
+.bar{background:#2c2c2e;border-radius:99px}
+@media(max-width:700px){h1{font-size:32px}}
+@media(prefers-reduced-motion:no-preference){main>*{animation:rise .4s cubic-bezier(.2,.8,.2,1) both}main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.rg circle.fg{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)}}
+.tight{padding:14px 18px!important}.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.ptile{display:block;text-decoration:none;color:var(--t);background:var(--c);border-radius:18px;padding:14px 16px}.ptile b{display:block;font-size:30px;font-weight:700;letter-spacing:-.8px;font-variant-numeric:tabular-nums;line-height:1.1}.ptile span{font-size:13px;color:var(--m)}
+/* ===== war room palette: navy and brass ===== */
+:root{--bg:#080d19;--c:#111a2d;--c2:#1b2742;--b:#243252;--t:#f3f1ea;--m:#98a3bd;--a:#d4a84b;--acc:#d4a84b;--gold:#d4a84b;--g:#3fb27f}
+html,body{background:var(--bg)}
+button{background:linear-gradient(180deg,#e2bd62,#c9a24b);color:#1b1404}
+button.o{background:rgba(212,168,75,.14);color:#e6c677}button.g{background:rgba(63,178,127,.18);color:#5fd5a0}button.r{background:rgba(255,95,86,.16);color:#ff857d}
+input,select,textarea{background:var(--c2)}
+a.tag{color:#e6c677;background:rgba(212,168,75,.13)}
+#bnav{background:rgba(14,21,38,.86)}#bnav a.on{color:var(--gold)}#more.open{background:rgba(27,39,66,.97)}
+#mfab{background:linear-gradient(180deg,#e2bd62,#c9a24b)!important;color:#1b1404!important;box-shadow:0 8px 24px rgba(212,168,75,.35)}
+nav#nav a.on{background:rgba(212,168,75,.16);color:#e6c677}
+#msheet{background:#0b1222}#mfoot{background:#0b1222}.me{background:#c9a24b;color:#1b1404}.ai{background:var(--c2)}
+.quick button{background:var(--c);color:var(--t)}.quick button i{background:rgba(212,168,75,.15)}.quick button svg{stroke:#e6c677}
+.upnext .k{color:var(--gold)}
+.war{background:linear-gradient(160deg,#16264a 0%,#0f1830 60%,#0b1222 100%);border:1px solid #2a3b66;border-radius:22px;padding:20px 20px 18px;margin:0 0 14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.war .wk{font-size:12.5px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:#b5c0dc}
+.war .wc{font-size:20px;color:#e9e6dc;margin-top:6px}.war .wc b{font-size:76px;font-weight:800;letter-spacing:-3px;line-height:.95;color:#fff;margin-right:6px;font-variant-numeric:tabular-nums}
+.war .wh{display:flex;align-items:flex-end;gap:12px;margin-top:16px}.war .wh small{display:block;font-size:12.5px;color:#9fb0d8;margin-bottom:2px}.war .wh strong{font-size:38px;font-weight:750;letter-spacing:-1.2px;line-height:1;font-variant-numeric:tabular-nums;color:#fff}.war .wh>div:nth-child(3) strong{color:var(--gold)}.war .vs{color:#7e8cb0;font-size:15px;padding-bottom:6px}
+.war .wbar{height:12px;border-radius:99px;background:#0a1020;margin-top:14px;overflow:hidden}.war .wbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#c9a24b,#f0d27f);transition:width .7s cubic-bezier(.2,.8,.2,1)}.war .wm{margin-top:9px;font-size:14.5px;color:#cdd6ee}.war a{color:var(--gold)}
+.promises .k{font-size:12px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--gold);margin-bottom:6px}.promises ul{margin:0;padding-left:18px}.promises li{margin:5px 0;font-size:15.5px}.promises .edit{display:inline-block;margin-top:8px;font-size:14px;color:var(--gold);text-decoration:none}
+.wk2{margin-bottom:14px}.wk2:last-child{margin-bottom:0}.wk2 .k{display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:6px}.wk2 .k span:last-child{color:var(--m)}.wk2 .k b{color:var(--t)}
+.bar{background:#0f1830}
+.dash{background:var(--c)}.tgrid>div{background:var(--c2)}
+/* ===== v3 palette: graphite, ballot green, colour per stance ===== */
+:root{--bg:#0d0f13;--c:#171a21;--c2:#20242d;--b:#2a303b;--t:#f4f5f7;--m:#9aa3b2;--a:#2fbf71;--acc:#2fbf71;--gold:#2fbf71;--g:#2fbf71}
+html,body{background:var(--bg)}
+h1{font:750 28px/1.1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;letter-spacing:-.6px}
+button{background:var(--a);color:#04210f}
+button.o{background:rgba(47,191,113,.14);color:#58d68d}button.g{background:rgba(47,191,113,.18);color:#58d68d}button.r{background:rgba(239,83,80,.16);color:#ff8a85}
+button.o:disabled{opacity:.35}
+a.tag{color:#58d68d;background:rgba(47,191,113,.12)}
+#bnav a.on{color:var(--a)}#mfab{background:var(--a)!important;color:#04210f!important;box-shadow:0 8px 24px rgba(47,191,113,.4)}
+nav#nav a.on{background:rgba(47,191,113,.16);color:#58d68d}
+.me{background:var(--a);color:#04210f}
+.quick button i{background:rgba(47,191,113,.15)}.quick button svg{stroke:#58d68d}
+.upnext .k,.promises .k,.promises .edit{color:#58d68d}
+#msheet,#mfoot{background:#0f1217}
+.homehead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}.homehead h1{margin:2px 0 0}
+.cdchip{background:linear-gradient(145deg,#2fbf71,#1f9d5a);color:#04210f;border-radius:18px;padding:9px 14px;text-align:center;min-width:76px;box-shadow:0 8px 22px rgba(47,191,113,.28)}.cdchip b{display:block;font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1}.cdchip span{font-size:12px;font-weight:600;white-space:nowrap;display:block;line-height:1.3}.cdchip.live{background:linear-gradient(145deg,#ff6b5e,#e5483c);color:#fff}
+.goal{background:linear-gradient(150deg,#16301f,#171a21 70%)!important;border:1px solid #21472f!important}
+.goal .gl{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#a8c8b3}.goal .gl b{color:#fff;font-size:22px;letter-spacing:-.5px}
+.gbar{height:12px;border-radius:99px;background:#0d1a12;margin:10px 0 8px;overflow:hidden}.gbar i{display:block;height:100%;background:linear-gradient(90deg,#1f9d5a,#7be0a4);border-radius:99px;transition:width .7s cubic-bezier(.2,.8,.2,1)}.goal .gm{font-size:14.5px;color:#d3e8da}.goal a{color:#7be0a4}
+.stiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.stile{display:block;text-decoration:none;color:var(--t);border-radius:18px;padding:13px 12px;background:color-mix(in srgb,var(--tc) 14%,#171a21);border:1px solid color-mix(in srgb,var(--tc) 30%,transparent)}.stile b{display:block;font-size:26px;font-weight:800;letter-spacing:-.8px;color:var(--tc);font-variant-numeric:tabular-nums;line-height:1.05}.stile span{font-size:12.5px;color:#c7cdd8;line-height:1.25;display:block;margin-top:2px}
+.gotv{background:linear-gradient(150deg,#3a2c0a,#171a21 75%)!important;border:1px solid #6b5313!important}.gotv p{margin:4px 0 12px;color:#e8d9a8}
+.sech{display:flex;justify-content:space-between;align-items:baseline;margin-top:20px}.sech h2{margin:0 4px 10px}.sech a{color:#58d68d;text-decoration:none;font-size:14px;font-weight:600}
+button.prow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--c);color:var(--t);border-radius:16px;padding:12px 14px;margin-bottom:8px;min-height:66px;font-weight:400}
+button.prow:active{background:var(--c2)}.prow .pm{flex:1;min-width:0}.prow .pm b{display:block;font-size:16.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prow .pm small{display:block;font-size:13px;color:var(--m);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spill{border-radius:99px;padding:4px 10px;font-size:12px;font-weight:650;white-space:nowrap}.spill.big{display:inline-block;font-size:13.5px;padding:6px 14px;margin:10px 0 2px}
+.av2{width:44px;height:44px;font-size:15px}
+.search{width:100%;margin:0 0 10px;font-size:16px}
+.fchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin-bottom:2px}.fchips.wrap{flex-wrap:wrap;overflow:visible}.fchips button{flex:none;min-height:36px;padding:0 14px;font-size:14px;border-radius:99px;background:var(--c2);color:#cdd3de;font-weight:500}.fchips button.on{background:var(--a);color:#04210f;font-weight:650}
+.seg{display:flex;background:var(--c2);border-radius:12px;padding:3px;gap:3px}.seg button{flex:1;min-height:36px;border-radius:9px;background:none;color:#cdd3de;font-size:14px}.seg button.on{background:#2f3541;color:#fff}
+#csheet{position:fixed;inset:0;z-index:70;background:var(--bg);overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 30px;display:none;max-width:100%}#csheet.open{display:block;animation:rise .25s ease both}
+@media(min-width:760px){#csheet{left:50%;right:auto;width:560px;transform:translateX(-50%);border-left:1px solid var(--b);border-right:1px solid var(--b)}}
+.cs-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}.cs-top .mut{flex:1}.cs-x{width:44px;min-height:44px;padding:0;background:var(--c2);color:var(--t);border-radius:50%}.cs-x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.cs-n{min-height:40px;padding:0 16px;font-size:14px}
+.cs-who{display:flex;align-items:center;gap:14px}.cs-who .av2{width:60px;height:60px;font-size:20px}.cs-name{font-size:26px;font-weight:750;letter-spacing:-.5px;line-height:1.1}
+.cs-act{display:flex;gap:10px;margin:16px 0 4px}.bigact{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:16px;font-size:17px;font-weight:650;text-decoration:none}.bigact svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bigact.call{background:var(--a);color:#04210f}.bigact.wa{background:#1f3a2c;color:#58d68d;border:1px solid #2c5a41}
+.cs-sec{font-size:12.5px;font-weight:650;letter-spacing:.7px;text-transform:uppercase;color:var(--m);margin:22px 2px 8px}
+.outs{display:grid;grid-template-columns:1fr 1fr;gap:10px}button.out{min-height:56px;border-radius:16px;font-size:16.5px;font-weight:650;background:color-mix(in srgb,var(--oc) 18%,#171a21);color:var(--oc);border:1.5px solid color-mix(in srgb,var(--oc) 55%,transparent)}button.out:active{background:color-mix(in srgb,var(--oc) 32%,#171a21)}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#2a303b;color:#fff;padding:11px 18px;border-radius:99px;font-size:14.5px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;z-index:90;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw;text-align:center}#toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </body></html>
