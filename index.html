@@ -163,19 +163,19 @@ function DbStore(db){const q={};const chain=(k,f)=>{q[k]=(q[k]||Promise.resolve(
  async saveMember(i){const c=Math.floor(i/CH),rows=M.slice(c*CH,c*CH+CH).map(x=>[x.id,x.n,x.a,x.p,x.k?1:0,x.e||"",x.h||0,x.v||""]),ops=[{op:"set",path:"list/c"+c,data:{r:rows}}];if(db.batch)await db.batch(ops);else for(const o of ops)await db.doc(o.path).set(o.data)},
  subscribe(cb){const all={};db.collection("tags").onSnapshot(sn=>{Object.keys(all).forEach(k=>delete all[k]);sn.docs.forEach(d=>{const o=d.data()||{};Object.keys(o).forEach(k=>{if(k[0]=="m")all[k.slice(1)]=o[k]})});cb(all)},e=>{UI.msg="Live updates stopped ("+(e&&e.code)+"). Reload the page.";render()})},
  async loadTags(){return{}},
- async setTag(i,o){const c="c"+Math.floor(i/CH);return chain(c,async()=>{const f={["m"+i]:o};try{await db.doc("tags/"+c).update(f)}catch(e){await db.doc("tags/"+c).set(f)}})},
- async bulk(c,f){return chain(c,async()=>{try{await db.doc("tags/"+c).update(f)}catch(e){await db.doc("tags/"+c).set(f)}})},
+ async setTag(i,o){window.ownNote&&ownNote(i,o);const c="c"+Math.floor(i/CH);return chain(c,async()=>{const f={["m"+i]:o};try{await db.doc("tags/"+c).update(f)}catch(e){await db.doc("tags/"+c).set(f)}})},
+ async bulk(c,f){window.ownBulk&&ownBulk(f);return chain(c,async()=>{try{await db.doc("tags/"+c).update(f)}catch(e){await db.doc("tags/"+c).set(f)}})},
  async wipe(){try{localStorage.removeItem("tars_chat")}catch(e){}UI.chat=[];try{localStorage.removeItem("tars_q");for(const k of Object.keys(localStorage))if(/^c_/.test(k))localStorage.removeItem(k)}catch(e){}if(window.tarsMedia){try{const r=await tarsMedia({op:"clear",confirm:"ERASE-ALL"});if(r&&r.ok)return}catch(e){if(!/unknown op/i.test(String(e&&e.message||e)))throw e}}for(const col of["list","tags","chat"]){const s=await db.collection(col).get();for(const d of s.docs)await db.doc(col+"/"+d.id).delete()}await db.doc("settings/main").delete()}}}
 let _rt=0;window.tarsRefresh=()=>{clearTimeout(_rt);_rt=setTimeout(async()=>{if(UI.demo)return;try{const set=await Store.loadSettings();if(set)ST={...ST,...set};M=await Store.loadList();render()}catch(e){}(window.__pollers||[]).forEach(g=>{try{g()}catch(e){}})},300)};
 async function initStore(){window.__fast=true;let db=null;try{db=await Promise.race([claude.use("db"),new Promise(r=>setTimeout(()=>r(null),6000))])}catch(e){}
  Store=db?DbStore(db):LocalStore();
  try{const set=await Store.loadSettings();if(set)ST={...ST,...set};M=await Store.loadList()}catch(e){UI.msg="Could not load saved data: "+(e&&e.message||e)}
- Store.subscribe(o=>{if(UI.demo)return;TG=[];Object.keys(o).forEach(k=>TG[+k]=o[k]);UI.loaded=true;render()});
+ Store.subscribe(o=>{if(UI.demo)return;if(window.mergeRemote)window.mergeRemote(o);else{TG=[];Object.keys(o).forEach(k=>TG[+k]=o[k])}UI.loaded=true;render()});
  UI.loaded=true;setTimeout(nudgeShow,2500);
  if(db&&claude.use){try{const sm=await db.doc("settings/main");sm.onSnapshot&&sm.onSnapshot(s=>{if(s.exists&&!UI.demo){ST={...ST,...s.data()};render()}},()=>{})}catch(e){}}
  render();window.__fast=false;setTimeout(autoBackup,15000)}
 function autoBackup(){try{if(UI.demo||!window.tarsMedia||!M.length)return;const d=todayS();if(localStorage.getItem("tars_bk")===d)return;localStorage.setItem("tars_bk",d);tarsMedia({op:"backup"}).catch(()=>{try{localStorage.removeItem("tars_bk")}catch(e){}})}catch(e){}}
-function wErr(e){if(e&&e.code=="invalid_argument"){UI.ro=true;UI.msg="You can view but not save. Ask the owner to share this page with you as Contributor or Editor."}else UI.msg="Could not save: "+(e&&e.message||e);render()}
+function wErr(e){if(e&&e.code=="invalid_argument"){UI.ro=true;UI.msg="You can view but not save. Ask the owner to share this page with you as Contributor or Editor."}else UI.msg="Not saved to the cloud yet ("+String(e&&e.message||e).slice(0,80)+"). Your mark is kept on this device and the app keeps retrying. Nothing to do."; render()}
 function setT(i,patch){const o={...tg(i),...patch};TG[i]=o;Store.setTag(i,o).catch(wErr);render()}
 
 /* ---------- derived data ---------- */
@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1800";
+const BUILD="20261203-2011";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1800")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-2011")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1346,7 +1346,7 @@ window.aiTest=async function(){UI.busy="Asking the AI a test question…";render
  try{const r=await tarsMedia({op:"ai",messages:[{role:"user",content:"Reply with the single word: ready"}]});const n={GROQ:"Groq (main)",GROQ_B:"Groq (second model)",CF:"Cloudflare (backup)",MISTRAL:"Mistral",GEMINI:"Gemini",OPENROUTER:"OpenRouter"}[r.provider]||r.provider;UI.busy="";UI.msg="The AI is working. It answered through "+n+" in "+((Date.now()-t0)/1000).toFixed(1)+" seconds. A provider with no key is skipped on purpose."}
  catch(e){UI.busy="";const m=String(e&&e.message||e);UI.msg="The AI did not answer. "+(/429/.test(m)?"Every provider that has a key is at its free limit right now. Wait a minute and press Test again, or add a backup key (Help, 'TARS is not answering'). ":"")+"Detail: "+m.slice(0,200)}
  render()};
-const SU2=V.setup;V.setup=function(){return String(SU2.apply(this,arguments))+`<div class="card"><b>6. AI status</b><p class="mut">TARS chat uses a free AI service. If it says it is busy, press Test. The result names which AI answered. Backups are used automatically when the main one is at its limit; one with no key is skipped.</p><button class="o" onclick="aiTest()">Test the AI</button></div>`};
+const SU2=V.setup;V.setup=function(){return String(SU2.apply(this,arguments))+`<div class="card"><b>6. AI status</b><p class="mut">The app works fully without TARS. TARS chat is an optional extra and uses a free AI service. If it says it is busy, press Test. The result names which AI answered. Backups are used automatically when the main one is at its limit; one with no key is skipped.</p><button class="o" onclick="aiTest()">Test the AI</button></div>`};
 
 /* ---------- Downloads: Excel, CSV, PDF (print), full backup and restore ---------- */
 const YRS=["2022","2024","2025"],MODE={O:"online",P:"physical"};
@@ -1429,8 +1429,7 @@ function focusData(){const td=todayS(),g={rep:0,und:0,fu:0,unm2:0,sup:0,unm1:0,n
   const a=m.a||"";if(a){const o=ar[a]||(ar[a]={a,tot:0,mk:0,reg:0});o.tot++;if(t.s)o.mk++;if(!t.s&&!t.sk&&reg)o.reg++}});
  return{g,tag,ar:Object.values(ar).filter(o=>o.reg>0).sort((x,y)=>y.reg-x.reg).slice(0,5)}}
 window.focusArea=k=>{const o=FA[k];if(!o)return;goSt("unm",{vh:"2+"});UI.area=o.a;render()};
-function focusCard(){if(!M.length)return"";const d=focusData(),g=d.g,L=x=>x.toLocaleString(),dv=daysToVote();FA.length=0;
- const rows=[
+function focusRows(d){const g=d.g,dv=daysToVote();const rows=[
   [g.rep,"Record replies that are waiting","They answered your message and are not marked yet. Takes one tap each.","rep",{}],
   [g.und,"Undecided people who vote regularly","Voted in 2 or 3 past elections and are still unsure. Highest chance of a swing.","und",{vh:"2+"}],
   [g.fu,"Follow-ups due","Undecided or leaning for you, not called for a week or more.","fu",{}],
@@ -1438,7 +1437,8 @@ function focusCard(){if(!M.length)return"";const d=focusData(),g=d.g,L=x=>x.toLo
   [g.sup,"Supporters not messaged yet","Send them a WhatsApp so they stay with you.","sup",{msgd:"no"}],
   [g.unm1,"Voted once, not marked","Lower chance they turn out. Do these after the groups above.","unm",{vh:"1"}]
  ].filter(r=>r[0]>0);
- if(dv<=3&&g.nv)rows.unshift([g.nv,"Supporters who have not voted yet","Voting is close. Remind them today.","votes",null]);
+ if(dv<=3&&g.nv)rows.unshift([g.nv,"Supporters who have not voted yet","Voting is close. Remind them today.","votes",null]);return rows}
+function focusCard(){if(!M.length)return"";const d=focusData(),g=d.g,L=x=>x.toLocaleString();FA.length=0;const rows=focusRows(d);
  const lead=d.tag?`Based on the ${L(d.tag)} people you have marked. Work from the top.`:`Nothing is marked yet, so this is a starting plan from past voting. Begin with number 1.`;
  const list=rows.map((r,k)=>`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 0;border-top:1px solid #ffffff14"><b style="font-size:20px;min-width:30px;opacity:.6">${k+1}</b><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${L(r[0])}</b> ${r[1]}<div class="mut" style="font-size:13px">${r[2]}</div></div><button class="o" style="flex:none" onclick="${r[4]===null?"location.hash='votes'":`goSt('${r[3]}',${JSON.stringify(r[4]).replace(/"/g,"&quot;")})`}">Open list</button></div>`).join("");
  const ars=d.ar.map(o=>{FA.push(o);const k=FA.length-1,pc=Math.round(100*o.mk/o.tot);return`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:7px 0;border-top:1px solid #ffffff14"><div style="flex:1"><b>${esc(o.a)}</b> <span class="mut">${L(o.reg)} regular voters not marked. ${pc}% of ${L(o.tot)} marked.</span></div><button class="o" style="flex:none" onclick="focusArea(${k})">Open list</button></div>`}).join("");
@@ -1446,6 +1446,32 @@ function focusCard(){if(!M.length)return"";const d=focusData(),g=d.g,L=x=>x.toLo
  return`<div class="hd-card" style="margin-bottom:14px;border-left:6px solid #3b82f6"><h3>Where to focus <span class="mut" style="font-weight:400">biggest wins first</span></h3><div class="mut" style="margin-bottom:4px">${lead}</div>${list||'<div class="mut">Nothing pending. Keep calling the undecided.</div>'}${ars?`<h3 style="margin-top:14px;font-size:15px">Areas to work next</h3><div class="mut" style="font-size:13px">Areas with the most regular voters you have not marked.</div>${ars}`:""}</div>`}
 const FC1=V.today;V.today=function(){const h=String(FC1.apply(this,arguments));if(!M.length)return h;return h.replace('<div class="hd-grid">',focusCard()+'<div class="hd-grid">')};
 const FC2=V.numbers;V.numbers=function(){const h=String(FC2.apply(this,arguments));return h.replace(/^(<h1>Numbers<\/h1>|<div[^>]*>[\s\S]*?<\/div><h1>Numbers<\/h1>)/,m=>m+focusCard())};
+window.nudgeShow=function(){};
+/* ---------- New simple Home (one next action), old Home kept behind a switch ---------- */
+let LAY="new";try{LAY=localStorage.getItem("tars_layout")||"new"}catch(e){}
+window.setLayout=v=>{LAY=v;try{localStorage.setItem("tars_layout",v)}catch(e){}render()};
+const HOLD=V.today;
+V.today=function(){const old=String(HOLD.apply(this,arguments));if(!M.length)return old;
+ if(LAY=="old")return`<div style="text-align:right;margin-bottom:6px"><button class="o" style="min-height:34px;font-size:13px" onclick="setLayout('new')">Try the new simpler Home</button></div>`+old;
+ const L=x=>x.toLocaleString(),d=focusData(),rows=focusRows(d),P=dayPlan(),dv=daysToVote(),f=P.f||0,need=P.need||0,left=Math.max(0,need-f),pr=need?f/need:0,td=todayS(),cand=(ST.cand||"").trim(),first=cand?esc(cand.split(" ")[0]):"";
+ let c1=0,m1=0,c={5:0,4:0,3:0,2:0,1:0},unm=0;M.forEach((m,i)=>{const t=tg(i);if(t.cd==td)c1++;if(t.sd==td)m1++;if(t.s)c[t.s]++;else if(!t.sk&&!t.dnc)unm++});
+ const col=!need?"#6b7280":pr>=1?"#22a06b":pr>=.5?"#e0a526":"#e5484d";
+ const head=!need?"Set your target in Setup so I can show how far you are.":left?`You have ${L(f)} ${f==1?"supporter":"supporters"} and need about ${L(need)}. ${L(left)} more to find.`:`You have ${L(f)} supporters, enough for your number. Now make sure they vote.`;
+ const go=r=>r[4]===null?"location.hash='votes'":`goSt('${r[3]}',${JSON.stringify(r[4]).replace(/"/g,"&quot;")})`;
+ let nx;if(!d.tag&&!rows.some(r=>r[3]=="rep"))nx={t:"Start calling",w:"Nobody is marked yet. Start with members who voted in 2 or 3 past elections. Call, then tap 1 to 5 for where they stand.",b:"Start calling",go:"goSt('unm',{vh:'2+'})"};
+ else if(rows.length){const r=rows[0];nx={t:`${L(r[0])} ${r[1].charAt(0).toLowerCase()+r[1].slice(1)}`,w:r[2],b:"Open the list",go:go(r)}}
+ else nx={t:"Keep calling the undecided",w:"Nothing urgent. Open the call list and keep going.",b:"Start calling",go:"goSt('call')"};
+ const then=(!d.tag?[]:rows.slice(1,3)).map(r=>`<button class="o" onclick="${go(r)}"><b>${L(r[0])}</b> ${r[1]}</button>`).join("");
+ const stat=(b,l,st,F)=>`<button class="hd-k" onclick="goSt('${st}',${JSON.stringify(F||{}).replace(/"/g,"&quot;")})"><b>${L(b)}</b><span>${l}</span></button>`;
+ const warn=[];if(!cand)warn.push(`Candidate name is not set. <a href="#setup">Set it in Setup</a>`);if(!ST.tconf)warn.push(`The target of ${L(+ST.target||0)} votes is a default, not confirmed. <a href="#setup">Confirm it</a>`);
+ return`<div class="hd-top"><div><div class="mut">${first?"Good day, "+first:"Good day"}</div><h1>${first?first+"'s campaign":"Your campaign"}</h1></div><div class="hd-big">${dv>0?`${dv} <small>${dv==1?"day":"days"} to the vote</small>`:`<small>Voting is open</small>`}</div></div>
+ <div class="card" style="border-left:6px solid ${col};margin-bottom:12px"><div style="font-size:20px;font-weight:700">${head}</div><div class="hd-bar" style="margin-top:8px"><i style="width:${Math.min(100,Math.round(pr*100))}%;background:${col}"></i></div></div>
+ <div class="card" style="border-left:6px solid #4c7ef3;margin-bottom:12px"><div class="mut" style="font-weight:600">DO THIS NOW</div><div style="font-size:22px;font-weight:700;margin:4px 0">${nx.t}</div><p class="mut" style="margin:0 0 12px">${nx.w}</p><button class="bigstart" style="font-size:17px;padding:12px 22px;min-height:48px;font-weight:700" onclick="${nx.go}">${nx.b}</button>${then?`<div class="mut" style="margin:14px 0 6px;font-size:13px">Then, if you have time</div><div style="display:flex;gap:8px;flex-wrap:wrap">${then}</div>`:""}</div>
+ <div class="hd-kpis" style="margin-bottom:8px">${stat(c[5]+c[4],"With you","sup")}${stat(c[3],"Undecided","und")}${stat(c[1]+c[2],"Against","opp")}${stat(unm,"Not marked yet","unm")}</div>
+ <div class="mut" style="margin-bottom:12px">Today: ${L(c1)} called, ${L(m1)} messaged. ${dv>0?dv+(dv==1?" day":" days")+" to the Poona Club election (16 Dec 2026).":"The election is open now."}</div>
+ ${warn.length?`<div class="card" style="margin-bottom:12px">${warn.map(w=>`<div class="hd-alert">${w}</div>`).join("")}</div>`:""}
+ <details class="card"><summary style="cursor:pointer"><b>Full dashboard</b> <span class="mut">everything that was on Home before</span></summary><div style="margin-top:12px">${old}</div></details>
+ <div style="text-align:right;margin-top:10px"><button class="o" style="min-height:34px;font-size:13px" onclick="setLayout('old')">Switch to the old layout</button></div>`};
 /* ---------- Turnout tracker and Areas/Tiers ---------- */
 const AL=[];window.areaGo=k=>{const o=AL[k];if(!o)return;goSt(o.st,o.F);UI.area=o.a||"";render()};
 const alk=(st,F,a)=>{AL.push({st,F,a});return AL.length-1};
@@ -1490,7 +1516,7 @@ const GT=[
 ["replies waiting","Replies waiting","People who answered your message and are not marked yet.","Next: open each and mark where they stand."],
 ["called today","Called today","People you spoke to or tried to call today.","Next: nothing to do, this is your count for the day."],
 ["messaged today","Messaged today","People you sent a WhatsApp to today.","Next: watch for replies."],
-["open list","Open list","Opens exactly these people in the People screen.","Next: tap the first person and start."],
+["open (the )?list","Open list","Opens exactly these people in the People screen.","Next: tap the first person and start."],
 ["change target|confirm or change it","Target","The votes you need to win. 1,800 is a starting default.","Next: enter the real number and Save settings."],
 ["see everyone","See everyone","Opens the full People list.","Next: search or filter."],
 ["back up now","Back up now","Saves a copy of all your marks to the Google Sheet.","Next: nothing, done."],
@@ -1584,5 +1610,24 @@ window.gdToggle=()=>{gdOn=!gdOn;try{localStorage.setItem("tars_guide",gdOn?"1":"
  addEventListener("hashchange",()=>setTimeout(gdScreen,250));if(gdOn)setTimeout(gdScreen,1200)})();
 setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},80);
 })();
+</script>
+<script>
+/* ---------- Safe sync for many people at once ---------- */
+(function(){const OWN={};let vt=0;
+const stable=o=>JSON.stringify(o,Object.keys(o||{}).sort());
+const verifySoon=()=>{clearTimeout(vt);vt=setTimeout(()=>{(window.__pollers||[]).forEach(g=>{try{g()}catch(e){}})},3500+Math.random()*3500)};
+window.ownNote=(i,o)=>{if(!window.__rs)o.u=Date.now();const s=stable(o),p=OWN[i];OWN[i]={s,o:{...o},ts:Date.now(),at:Date.now(),n:p&&p.s==s?p.n:0};verifySoon()};
+window.ownBulk=f=>Object.keys(f||{}).forEach(k=>{if(k[0]=="m")window.ownNote(+k.slice(1),f[k])});
+window.ownPending=()=>Object.keys(OWN).length;
+window.mergeRemote=o=>{const nt=[];Object.keys(o).forEach(k=>nt[+k]=o[k]);let again=false;
+ for(const k of Object.keys(OWN)){const i=+k,e=OWN[k],r=o[k];
+  if(Date.now()-e.at>600000){delete OWN[k];continue}
+  if(r&&stable(r)==e.s){e.ok=1;continue}
+  if(r&&(+r.u||0)>(+e.o.u||0)){delete OWN[k];continue}
+  e.ok=0;again=true;
+  if(Date.now()-e.ts>3000){e.n++;e.ts=Date.now();setTimeout(()=>{try{window.__rs=1;Store.setTag(i,{...e.o}).catch(()=>{})}catch(x){}finally{window.__rs=0}},Math.random()*1500);
+   if(e.n==12){try{UI.msg="Still saving one mark ("+((M[i]||{}).n||"a member")+"). It is kept on this device and the app keeps trying."}catch(x){}}}
+  nt[i]=e.o}
+ TG=nt;if(again)verifySoon()}})();
 </script>
 </body></html>
