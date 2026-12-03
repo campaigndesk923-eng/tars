@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1728";
+const BUILD="20261203-1737";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1728")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1737")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1445,6 +1445,142 @@ function focusCard(){if(!M.length)return"";const d=focusData(),g=d.g,L=x=>x.toLo
  return`<div class="hd-card" style="margin-bottom:14px;border-left:6px solid #3b82f6"><h3>Where to focus <span class="mut" style="font-weight:400">biggest wins first</span></h3><div class="mut" style="margin-bottom:4px">${lead}</div>${list||'<div class="mut">Nothing pending. Keep calling the undecided.</div>'}${ars?`<h3 style="margin-top:14px;font-size:15px">Areas to work next</h3><div class="mut" style="font-size:13px">Areas with the most regular voters you have not marked.</div>${ars}`:""}</div>`}
 const FC1=V.today;V.today=function(){const h=String(FC1.apply(this,arguments));if(!M.length)return h;return h.replace('<div class="hd-grid">',focusCard()+'<div class="hd-grid">')};
 const FC2=V.numbers;V.numbers=function(){const h=String(FC2.apply(this,arguments));return h.replace(/^(<h1>Numbers<\/h1>|<div[^>]*>[\s\S]*?<\/div><h1>Numbers<\/h1>)/,m=>m+focusCard())};
+/* ---------- Turnout tracker and Areas/Tiers ---------- */
+const AL=[];window.areaGo=k=>{const o=AL[k];if(!o)return;goSt(o.st,o.F);UI.area=o.a||"";render()};
+const alk=(st,F,a)=>{AL.push({st,F,a});return AL.length-1};
+function turnoutCard(){if(!M.length)return"";const L=x=>x.toLocaleString(),ar={};let sup=0,vd=0;
+ M.forEach((m,i)=>{const t=tg(i);if(t.dnc||!(t.s>=4))return;sup++;const a=m.a||"(no area)",o=ar[a]||(ar[a]={a,s:0,v:0});o.s++;if(t.v){vd++;o.v++}});
+ const left=sup-vd,pc=sup?Math.round(100*vd/sup):0,rows=Object.values(ar).filter(o=>o.s>o.v).sort((x,y)=>(y.s-y.v)-(x.s-x.v)).slice(0,8);
+ const op=daysToVote()<=0,k0=alk("sup",{vtd:"no"},"");
+ return`<div class="card" style="border-left:5px solid #22a06b"><b>Turnout of your supporters</b> <span class="mut">${op?"live":"opens 16 Dec 2026, this is the preview"}</span>
+ ${sup?`<div style="font-size:22px;font-weight:700;margin:6px 0">${L(vd)} of ${L(sup)} have voted <span class="mut" style="font-size:15px">(${pc}%)</span></div><div class="hd-bar"><i style="width:${pc}%;background:var(--g)"></i></div>
+ <p style="margin:8px 0"><b>${L(left)}</b> supporters have not voted yet. <button class="o" onclick="areaGo(${k0})">Chase them now</button></p>
+ ${rows.length?`<div class="mut" style="font-size:13px">Where to chase first (areas with the most supporters yet to vote)</div>${rows.map(o=>`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 0;border-top:1px solid #ffffff14"><div style="flex:1;min-width:0"><b>${esc(o.a)}</b> <span class="mut">${L(o.s-o.v)} still to vote of ${L(o.s)} supporters</span></div><button class="o" onclick="areaGo(${alk("sup",{vtd:"no"},o.a==="(no area)"?"":o.a)})">Open list</button></div>`).join("")}`:""}`:`<p class="mut" style="margin:6px 0 0">No supporters marked yet. Mark who is with you first. This card then shows who has voted and who to chase.</p>`}</div>`}
+const TV1=V.votes;V.votes=function(){const h=String(TV1.apply(this,arguments));if(!M.length)return h;return h.replace(/^(<h1>Voting day<\/h1>)/,"$1"+turnoutCard())};
+function tierCard(){if(!M.length)return"";const L=x=>x.toLocaleString(),P=(a,b)=>b?Math.round(100*a/b)+"%":"0%";AL.length=0;
+ const T=[["Voted in all 3 elections",n=>n==3,"3"],["Voted in 2 of 3",n=>n==2,"2"],["Voted in 1 of 3",n=>n==1,"1"],["Never voted in the 3",n=>n==0,"0"]].map(r=>({l:r[0],f:r[1],vh:r[2],tot:0,mk:0,s:0,u:0,o:0,unm:0}));
+ const A={};
+ M.forEach((m,i)=>{const t=tg(i);if(t.dnc)return;const n=m.v?[...m.v].filter(x=>x!="N").length:null,r=n===null?null:T.find(x=>x.f(n)),a=m.a||"(no area)",o=A[a]||(A[a]={a,tot:0,mk:0,s:0,u:0,o:0,unm:0});
+  [r,o].forEach(x=>{if(!x)return;x.tot++;if(t.s){x.mk++;if(t.s>=4)x.s++;else if(t.s==3)x.u++;else x.o++}else if(!t.sk)x.unm++})});
+ const row=(o,st,F,a,key)=>{const k=alk("unm",F,a),k2=alk("sup",F,a);return`<tr><td>${esc(key)}</td><td>${L(o.tot)}</td><td>${L(o.mk)} <span class="mut">(${P(o.mk,o.tot)})</span></td><td>${L(o.s)}</td><td>${L(o.u)}</td><td>${L(o.o)}</td><td><a href="javascript:areaGo(${k})">${L(o.unm)}</a></td></tr>`};
+ const verdict=o=>o.mk<10?["Thin: too few marked","#e0a526"]:o.s>=o.o+o.u?["Strong","#22a06b"]:o.o>o.s?["Weak","#e5484d"]:["Mixed","#4c7ef3"];
+ const ars=Object.values(A).sort((x,y)=>y.tot-x.tot).slice(0,15);
+ return`<div class="card"><b>Tiers: how often people voted before</b><div class="mut" style="font-size:13px;margin:2px 0 6px">Tier 1 is the most reliable voters. Counts exclude do-not-contact. Tap the number under Not marked to open that list.</div><div style="overflow-x:auto"><table><tr><th>Tier</th><th>Members</th><th>Marked</th><th>With you</th><th>Undecided</th><th>Against</th><th>Not marked</th></tr>${T.map(o=>row(o,"unm",{vh:o.vh},"",o.l)).join("")}</table></div></div>
+ <div class="card"><b>Areas: strong, weak, thin</b><div class="mut" style="font-size:13px;margin:2px 0 6px">Biggest 15 areas by members. <b style="color:#22a06b">Strong</b> = more with you than undecided plus against. <b style="color:#e5484d">Weak</b> = more against than with you. <b style="color:#e0a526">Thin</b> = fewer than 10 marked, so we do not know yet. Based on marked people only.</div><div style="overflow-x:auto"><table><tr><th>Area</th><th>Members</th><th>Marked</th><th>With you</th><th>Undecided</th><th>Against</th><th>Not marked</th><th>Verdict</th></tr>${ars.map(o=>{const v=verdict(o),k=alk("unm",{},o.a==="(no area)"?"":o.a);return`<tr><td>${esc(o.a)}</td><td>${L(o.tot)}</td><td>${L(o.mk)} <span class="mut">(${P(o.mk,o.tot)})</span></td><td>${L(o.s)}</td><td>${L(o.u)}</td><td>${L(o.o)}</td><td><a href="javascript:areaGo(${k})">${L(o.unm)}</a></td><td style="color:${v[1]};font-weight:600">${v[0]}</td></tr>`}).join("")}</table></div></div>`}
+const TN1=V.numbers;V.numbers=function(){const h=String(TN1.apply(this,arguments));if(!M.length)return h;const blk='<h2>Strong and weak areas, and tiers</h2>'+tierCard();return /<h2>By area/.test(h)?h.replace(/<h2>By area/,blk+'<h2>By area'):h.replace(/<h2>/,blk+'<h2>')};
+/* ---------- Guide me: live plain-language tips (fixed text, no AI) ---------- */
+const GT=[
+["^home$","Home","Your daily dashboard: how many supporters you have, how far you are from the number, and who to call next.","Next: press Start calling."],
+["^people$","People","The full member list. Search, filter, tap a person to call or mark them.","Next: tap a person, or use a quick view like Call first."],
+["^whatsapp$|^messages$","WhatsApp","Ready-made WhatsApp messages, one person at a time. WhatsApp opens with the text filled in, you press send there.","Next: pick a person and press the send button."],
+["^email$","Email","Send the campaign email in batches of 20. Only people with an email address are included.","Next: write the subject and press Send to next 20."],
+["^voting day$","Voting day","Turnout tracker. Shows which supporters have voted and who to chase.","Before 16 Dec it only previews. On the day, tap Voted as people vote."],
+["^numbers$","Numbers","Plain counts: where support is strong, where it is thin, and the path to your target.","Next: open the list for the weakest area."],
+["^undo history$","Undo history","Every change you made, newest first, with an Undo button. Saved on this device only.","Next: tap Undo next to a mistake."],
+["^setup$","Setup","Settings: candidate name, target votes, promises, backup, adding members, and the member list.","Next: check the target is right and press Save settings."],
+["^help$","Help","Short answers to common questions.","Next: open the question closest to what you want to do."],
+["start calling","Start calling","Opens the people who most need a call, best first.","Next: call, then tap 1 to 5 to mark where they stand."],
+["mark people who are new","Mark new people","Shows people you have not marked yet, so you can record where they stand.","Next: tap a person and choose Supporter, Undecided and so on."],
+["send messages","Send messages","Opens the WhatsApp screen.","Next: send to the people shown there."],
+["with you","With you","Everyone marked Supporter or Leaning for.","Next: message them, then on voting day make sure they vote."],
+["^undecided|und'","Undecided","People who have not made up their mind. These decide the election.","Next: call them one by one."],
+["^against","Against","People who said they will not vote for you.","Next: leave them. Do not spend calls here."],
+["not marked","Not marked yet","People you have not recorded anything for.","Next: call them and mark the answer. Start with regular voters."],
+["replies waiting","Replies waiting","People who answered your message and are not marked yet.","Next: open each and mark where they stand."],
+["called today","Called today","People you spoke to or tried to call today.","Next: nothing to do, this is your count for the day."],
+["messaged today","Messaged today","People you sent a WhatsApp to today.","Next: watch for replies."],
+["open list","Open list","Opens exactly these people in the People screen.","Next: tap the first person and start."],
+["change target|confirm or change it","Target","The votes you need to win. 1,800 is a starting default.","Next: enter the real number and Save settings."],
+["see everyone","See everyone","Opens the full People list.","Next: search or filter."],
+["back up now","Back up now","Saves a copy of all your marks to the Google Sheet.","Next: nothing, done."],
+["download","Download","Saves the current list or summary as Excel, CSV or PDF.","Next: choose a format. The file lands in Downloads."],
+["^filters","Filters","Narrow the list by how they voted before, online or physical, contact, notes and more.","Next: pick filters. Clear filters resets them."],
+["clear filters","Clear filters","Removes all filters so everyone shows again.","Next: choose a quick view instead."],
+["search name","Search","Type a name, phone number, member ID or area.","Next: tap the person that appears."],
+["^to call","To call","Today's best people to call.","Next: tap the first name."],
+["follow-ups due","Follow-ups due","Undecided or leaning people not called for a week.","Next: call them again."],
+["^supporters\\d","Supporters","Everyone marked Supporter or Leaning for.","Next: message them."],
+["do not contact","Do not contact","Stops this person from appearing in call and message lists. You can reverse it.","Next: press Allow contact again if it was a mistake."],
+["everyone\\d","Everyone","The full member list.","Next: search or filter."],
+["call first","Call first","Quick view: the best people to call now.","Next: tap the first name."],
+["undecided who always vote","Undecided who always vote","Quick view: undecided people who voted in all three past elections.","Next: call them. These are your swing votes."],
+["not marked, voted 2","Not marked, voted 2+","Quick view: regular voters you have not marked.","Next: call them to find out where they stand."],
+["supporters not messaged","Supporters not messaged","Quick view: supporters you have not sent a message.","Next: send them WhatsApp."],
+["never voted, not marked","Never voted, not marked","Quick view: people who never voted before and are not marked. Lowest priority.","Next: do these last."],
+["save this view","Save this view","Remembers the current filters under a name so you can reopen them in one tap.","Next: type a name and press Save."],
+["^(1|yes)\\s*supporter|^yes$","Supporter","Marks this person as a Supporter: will vote for you.","Marked. Next: press Next for the next person."],
+["leaning for|^likely$","Leaning for","Marks this person as probably voting for you.","Marked. Next: press Next."],
+["^3\\s*undecided|^unsure$","Undecided","Marks this person as not sure yet.","Marked. Next: call again in a week."],
+["leaning against|^unlikely$","Leaning against","Marks this person as probably not voting for you.","Marked. Next: press Next."],
+["opposed|^no$|^5\\s","Against","Marks this person as against you.","Marked. They drop out of your call list. Press Next."],
+["no answer","No answer","Records that you tried and they did not pick up. You will be reminded later.","Recorded. Next: press Next."],
+["called today","Called today","Records that you called this person today.","Recorded. Next: mark where they stand."],
+["messaged today","Messaged today","Records that you messaged this person today.","Recorded. Next: wait for a reply."],
+["^voted$","Voted","Marks that this person has voted, so they leave the chase list.","Marked. Next: the next person to chase."],
+["^next$","Next","Moves to the next person in the list.","Next: call or mark them."],
+["^back$","Back","Goes back to the previous person.","Next: fix the mark if needed."],
+["fix details","Fix details","Correct this person's name, phone, email or area.","Next: edit and press Save."],
+["^call$","Call","Opens your phone dialer with this number.","Next: after the call, mark where they stand."],
+["open setup","Open Setup","Takes you to Setup.","Next: fill the missing setting."],
+["send to next 20","Send to next 20","Sends the email to the next 20 people with an email address.","Sent. Next: press again for the next 20."],
+["^match","Match","Matches pasted names or IDs against the member list. Nothing changes until you confirm.","Next: check the counts, then Mark matched as voted."],
+["mark matched as voted","Mark matched as voted","Marks every matched person as voted. You can undo it in Undo history.","Done. Next: chase the rest."],
+["remind","Remind","Opens WhatsApp with a reminder to vote.","Next: press send in WhatsApp."],
+["save settings","Save settings","Saves candidate name, target, turnout and promises.","Saved. Next: Home shows the new numbers."],
+["add member","Add member","Adds one person to the list.","Added. Next: find them in People."],
+["clean start","Clean start","Removes all marks and notes but keeps the member list. A backup is made first.","Next: confirm only if you want to start from zero."],
+["test the ai","Test the AI","Checks that TARS can answer right now.","Next: if it fails, see Help."],
+["download full backup","Download full backup","Saves everything (members, marks, settings) as one file you can restore from.","Next: keep the file somewhere safe."],
+["sign out","Sign out","Signs this device out and erases its local copy. The cloud data stays.","Next: sign in again with the passcode."],
+["^undo$","Undo","Reverses this change.","Undone. Next: check the person again."],
+["show more","Show more","Shows older changes.","Next: scroll."],
+["ask tars","Ask TARS","The AI assistant. Ask it to find people, draft messages or answer questions. Needs the AI to be available.","Next: type your question."],
+["danger zone","Danger zone","Deleting everything lives here. It needs a typed phrase and downloads a backup first.","Next: leave it closed unless you really mean it."]
+].map(r=>[new RegExp(r[0],"i"),r[1],r[2],r[3]]);
+const GS={today:["Home","Your daily dashboard. Top shows days to the vote and how many supporters you have.","Do this: press Start calling."],calls:["People","The member list. Tap a person to open them on the right.","Do this: call, then tap 1 to 5 to mark where they stand."],send:["WhatsApp","Ready-made messages.","Do this: send, then the person is logged as messaged."],mail:["Email","Batch email.","Do this: write the subject and send to the next 20."],votes:["Voting day","Turnout tracker.","Do this: chase supporters who have not voted."],numbers:["Numbers","Where you are strong and weak.","Do this: open the weakest area and work it."],history:["Undo history","Everything you changed.","Do this: undo any mistake."],setup:["Setup","Settings and backups.","Do this: confirm target and promises, then Save."],help:["Help","Answers to common questions.","Do this: open one."]};
+let gdOn=false,gdTimer=0,gdPass=null,gdHash="";try{gdOn=localStorage.getItem("tars_guide")=="1"}catch(e){}
+const gdTouch=()=>!matchMedia("(hover:hover)").matches;
+const gdLab=el=>{let t=(el.innerText||el.value||el.placeholder||el.title||el.getAttribute("aria-label")||"").replace(/\s+/g," ").trim();return t};
+function gdTip(el){const lab=gdLab(el).replace(/^[\d,]+\s*(?=\D)/,""),oc=el.getAttribute("onclick")||"",inf=lab+" | "+gdLab(el)+" | "+oc;
+ for(const r of GT)if(r[0].test(lab)||r[0].test(gdLab(el)))return r;
+ if(el.matches&&el.matches(".prow,.prow *")||el.closest(".prow"))return[0,"A member","Tap to open this person. You can then call, message or mark them.","Next: mark where they stand."];
+ if(el.tagName=="SELECT")return[0,"Choose","Pick an option from the list.","Next: the list updates."];
+ if(el.tagName=="INPUT"||el.tagName=="TEXTAREA")return[0,gdLab(el)||"Type here","Type here.","Next: press Save or Enter."];
+ if(el.tagName=="SUMMARY")return[0,gdLab(el).slice(0,40),"Opens or closes this section.","Next: read it."];
+ if(el.tagName=="A")return[0,gdLab(el).slice(0,40)||"Link","A link to another screen or action.","Next: see where it takes you."];
+ if(el.tagName=="BUTTON")return[0,gdLab(el).slice(0,40)||"Button","I have no note for this one yet. It is safe to try, and Undo history can reverse marks.","Not sure? Ask TARS below."];
+ return null}
+function gdBox(){let b=document.getElementById("gdtip");if(!b){b=document.createElement("div");b.id="gdtip";b.setAttribute("role","status");document.body.appendChild(b)}return b}
+function gdHide(){clearTimeout(gdTimer);const b=document.getElementById("gdtip");if(b)b.style.display="none"}
+function gdShow(o){if(!gdOn)return;const b=gdBox();clearTimeout(gdTimer);const ask=o.ask?`<a href="javascript:gdAsk()" class="gdq">Ask TARS about this</a>`:"";
+ b.innerHTML=`<div class="gdt">${esc(o.t)}</div><div>${esc(o.w)}</div>${o.n?`<div class="gdn">${esc(o.n)}</div>`:""}${o.btn?`<div class="gdb"><button onclick="gdGo()">Do it</button><button class="o" onclick="gdHide()">Cancel</button></div>`:""}${ask}<a href="javascript:gdToggle()" class="gdq">Switch guide off</a>`;
+ const av0=document.getElementById("gdav");if(av0){av0.classList.add("talk");setTimeout(()=>av0.classList.remove("talk"),1300)}b.style.display="block";b.classList.toggle("gdbot",!!o.bot||gdTouch());
+ if(o.el&&!o.bot&&!gdTouch()){const r=o.el.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;let x=Math.max(8,Math.min(r.left,innerWidth-w-8)),y=r.bottom+8;if(y+h>innerHeight-8)y=Math.max(8,r.top-h-8);b.style.left=x+"px";b.style.top=y+"px";b.style.bottom="auto";b.style.transform="none"}
+ else{b.style.left="";b.style.top="";b.style.bottom="";b.style.transform=""}
+ if(o.ms)gdTimer=setTimeout(gdHide,o.ms)}
+window.gdHide=gdHide;window.gdAsk=()=>{const t=(document.getElementById("gdtip")||{}).dataset||{};const q=window.__gdq||"this button";gdHide();try{openSheet();setCin('What does "'+q+'" do, and what should I do next?');chatSend()}catch(e){}};
+window.gdGo=()=>{const el=gdPass;gdHide();if(el&&document.contains(el)){gdPass={el,go:1};el.click()}};
+function gdScreen(){if(!gdOn)return;const v=(location.hash||"#today").slice(1).split("?")[0],s=GS[v];if(!s)return;gdShow({t:"You are on: "+s[0],w:s[1],n:s[2],ms:14000,bot:1})}
+function gdSync(){const av=document.getElementById("gdav");if(av)av.style.display=gdOn?"block":"none";const bt=document.getElementById("gdbtn");if(bt){bt.textContent=gdOn?"Guide me: ON":"Guide me";bt.className=gdOn?"on":""}}
+window.gdToggle=()=>{gdOn=!gdOn;try{localStorage.setItem("tars_guide",gdOn?"1":"0")}catch(e){}gdSync();if(gdOn){gdShow({t:"Guide me is on",w:gdTouch()?"Tap any button and I will explain it first. Press Do it to go ahead.":"Point at any button and I will explain it. After you click I say what happened and what to do next.",n:"Press the button again to switch me off.",ms:9000,bot:1})}else gdHide()};
+(function(){const st=document.createElement("style");st.textContent="#gdbtn{position:fixed;left:14px;bottom:14px;z-index:99998;background:#243b6b;color:#fff;border:1px solid #3d5fa3;border-radius:20px;padding:0 16px;min-height:38px;font-size:13.5px;box-shadow:0 2px 10px #0006}#gdbtn.on{background:#1f8a5b;border-color:#37c48a}#gdtip{display:none;position:fixed;z-index:99999;max-width:340px;background:#10213f;color:#eef3ff;border:1px solid #4c7ef3;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 6px 24px #000a}#gdtip.gdbot{left:50%;transform:translateX(-50%);bottom:64px;top:auto;width:calc(100vw - 28px);max-width:420px}#gdtip .gdt{font-weight:700;margin-bottom:2px}#gdtip .gdn{margin-top:6px;color:#9fe0b8}#gdtip .gdb{display:flex;gap:8px;margin-top:10px}#gdav{display:none;position:fixed;left:0;top:0;width:46px;height:46px;z-index:99997;pointer-events:none;transition:transform .08s linear;filter:drop-shadow(0 3px 6px #0008)}#gdav svg{width:46px;height:46px}#gdav.talk svg{animation:gdbounce .5s 2}@keyframes gdbounce{50%{transform:translateY(-7px)}}#gdav .eye{transform-origin:center;animation:gdblink 4s infinite}@keyframes gdblink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}#gdtip .gdq{display:block;margin-top:8px;font-size:12.5px;color:#9fc0ff}@media(max-width:700px){#gdbtn{bottom:calc(76px + env(safe-area-inset-bottom))}#gdtip.gdbot{bottom:calc(122px + env(safe-area-inset-bottom))}}";document.head.appendChild(st);
+ const bt=document.createElement("button");bt.id="gdbtn";bt.onclick=window.gdToggle;bt.setAttribute("aria-label","Switch Guide me on or off");document.body.appendChild(bt);
+ const av=document.createElement("div");av.id="gdav";av.setAttribute("aria-hidden","true");av.innerHTML='<svg viewBox="0 0 46 46"><line x1="23" y1="3" x2="23" y2="9" stroke="#9fc0ff" stroke-width="2"/><circle cx="23" cy="3" r="2.5" fill="#f5b83d"/><rect x="5" y="9" width="36" height="30" rx="9" fill="#243b6b" stroke="#4c7ef3" stroke-width="2"/><rect class="eye" x="12" y="19" width="6" height="9" rx="3" fill="#9fe0b8"/><rect class="eye" x="28" y="19" width="6" height="9" rx="3" fill="#9fe0b8"/><rect x="16" y="32" width="14" height="2.5" rx="1.2" fill="#9fc0ff"/></svg>';document.body.appendChild(av);
+ let ax=60,ay=60,tx=60,ty=60;const touch=gdTouch();
+ if(touch){tx=14;ty=innerHeight-(innerWidth<=700?150:70)}
+ addEventListener("resize",()=>{if(gdTouch()){tx=14;ty=innerHeight-(innerWidth<=700?150:70)}});
+ document.addEventListener("mousemove",e=>{if(gdTouch())return;tx=Math.min(innerWidth-56,e.clientX+18);ty=Math.min(innerHeight-56,e.clientY+18)},{passive:true});
+ (function loop(){ax+=(tx-ax)*.18;ay+=(ty-ay)*.18;av.style.transform="translate("+ax.toFixed(1)+"px,"+ay.toFixed(1)+"px)";requestAnimationFrame(loop)})();
+ gdSync();
+ const tgt=e=>{const t=e.target;return t&&t.closest?t.closest("button,a,select,input,textarea,summary,[role=button],.prow"):null};
+ document.addEventListener("mouseover",e=>{if(!gdOn||gdTouch())return;const el=tgt(e);if(!el||el.closest("#gdtip,#gdbtn"))return;const t=gdTip(el);if(!t)return;window.__gdq=t[1];gdShow({t:t[1],w:t[2],el,ask:1})},true);
+ document.addEventListener("mouseout",e=>{if(!gdOn||gdTouch())return;const el=tgt(e);if(el&&!el.closest("#gdtip,#gdbtn")&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest("#gdtip")))gdHide()},true);
+ document.addEventListener("focusin",e=>{if(!gdOn||!gdTouch())return;const el=e.target;if(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)&&!el.closest("#gdtip")){const t=gdTip(el);if(t)gdShow({t:t[1],w:t[2],n:t[3],ms:6000,el})}},true);
+ document.addEventListener("click",e=>{if(!gdOn)return;const el=tgt(e);if(!el||el.closest("#gdtip,#gdbtn"))return;if(/INPUT|TEXTAREA|SELECT/.test(el.tagName))return;const t=gdTip(el);if(!t)return;
+  if(gdTouch()){if(gdPass&&gdPass.go&&gdPass.el===el){gdPass=null;setTimeout(()=>{const h=location.hash;gdShow({t:"Done: "+t[1],w:t[3]||"",ms:7000,bot:1})},350);return}
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();gdPass=el;window.__gdq=t[1];gdShow({t:t[1],w:t[2],n:t[3],btn:1,ask:1,bot:1});return}
+  const h0=location.hash;setTimeout(()=>{if(location.hash!==h0)return;gdShow({t:"Done: "+t[1],w:t[3]||"",ms:7000,bot:1})},350)},true);
+ addEventListener("hashchange",()=>setTimeout(gdScreen,250));if(gdOn)setTimeout(gdScreen,1200)})();
 setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},80);
 })();
 </script>
