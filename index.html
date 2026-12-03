@@ -443,7 +443,7 @@ function chrome(){const f=$("#mfab");if(!f.firstChild)f.innerHTML=AV;$("#mav").i
 function nowIST(){try{return new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date())}catch(e){return todayS()}}
 function tState(){const td=todayS();let sup=0,lean=0,und=0,opp=0,unm=0,rep=0,dnc=0,vt=0,called=0,msgd=0,mailed=0;M.forEach((m,i)=>{const t=tg(i);if(t.dnc)dnc++;if(t.s==5)sup++;else if(t.s==4)lean++;else if(t.s==3)und++;else if(t.s&&t.s<=2)opp++;else if(!t.sk)unm++;if(t.sd&&!t.s&&!t.sk)rep++;if(t.v)vt++;if(t.cd==td)called++;if(t.sd==td)msgd++;if(t.ed==td)mailed++});
  const P=dayPlan(),dv=daysToVote(),n=nextStep();
- return `CURRENT STATE (computed by the app just now, trust it over anything you assume): the local date and time is ${nowIST()} (India time); ${M.length} members; candidate name ${ST.cand?ST.cand:"NOT SET"}; ${dv>0?dv+" days to vote":"voting is open"}. Supporters ${sup}, leaning for ${lean}, undecided ${und}, against ${opp}, not yet marked ${unm}, replies waiting to be recorded ${rep}, do-not-contact ${dnc}, already voted ${vt}. Votes needed to win (the target): ${ST.target||"not set"}. To get that many votes at the expected ${ST.turnout}% turnout, supporters to line up: ${P.need||"not set"}. Undecided-won assumption ${ST.win}%. Done today: ${called} called, ${msgd} messaged, ${mailed} emailed. Open today: ${P.mT} first messages and ${P.cT} undecided to call. Best next step: ${n[0]}. `+(ST.facts?"":"Promises not added yet. ")}
+ return `CURRENT STATE (computed by the app just now, trust it over anything you assume): the local date and time is ${nowIST()} (India time); ${M.length} members; candidate name ${ST.cand?ST.cand:"NOT SET"}; ${dv>0?dv+" days to vote":"voting is open"}. Supporters ${sup}, leaning for ${lean}, undecided ${und}, against ${opp}, not yet marked ${unm}, replies waiting to be recorded ${rep}, do-not-contact ${dnc}, already voted ${vt}. Votes needed to win (the target): ${ST.target||"not set"}${ST.tconf?"":" (a starting default, not confirmed by the campaign)"}. To get that many votes at the expected ${ST.turnout}% turnout, supporters to line up: ${P.need||"not set"}. Undecided-won assumption ${ST.win}%. Done today: ${called} called, ${msgd} messaged, ${mailed} emailed. Open today: ${P.mT} first messages and ${P.cT} undecided to call. Best next step: ${n[0]}. `+(ST.facts?"":"Promises not added yet. ")}
 const L2=v=>v.toLocaleString();
 function tTop(){const n=nextStep(),L=[],td=todayS();let rep=0,und=0;M.forEach((m,i)=>{const t=tg(i);if(t.sd&&!t.s&&!t.sk)rep++;if((t.s==3)&&t.cd!=td&&!t.dnc)und++});
  if(!M.length)return["Add your member list in Setup so I can start."];if(!ST.cand)return["Tell me the candidate's name so messages can go out."];
@@ -507,7 +507,7 @@ function tools(){return[
   async execute({idx,note}){const m=M[idx];if(!m)return{error:"bad idx"};const nt=String(note||"").trim().slice(0,500);actSet(idx,{nt},nt?`Note changed for ${m.n}`:`Note deleted for ${m.n}`);return{ok:true}}},
  {name:"do_not_contact",description:"Mark a member as do-not-contact (they asked not to be messaged). Use when a member says stop, unsubscribe or don't message me.",inputSchema:{type:"object",properties:{idx:{type:"integer"}},required:["idx"]},async execute({idx}){const m=M[idx];if(!m)return{error:"bad idx"};actSet(idx,{dnc:1},`${m.n}: do not contact`);return{ok:true}}},
  {name:"set_targets",description:"Set the campaign numbers. Any of: target (votes needed to win), turnout (percent of members expected to vote), win (percent of undecided members you expect to win over). Only when the person gives the numbers.",inputSchema:{type:"object",properties:{target:{type:"integer"},turnout:{type:"integer"},win:{type:"integer"}}},
-  async execute(a){const n={};for(const k of["target","turnout","win"])if(a[k]!=null&&isFinite(+a[k])&&+a[k]>=0&&+a[k]<=(k=="target"?100000:100))n[k]=+a[k];if(!Object.keys(n).length)return{error:"No valid numbers"};ST={...ST,...n};Store.saveSettings(ST).catch(wErr);return{ok:true,set:n}}},
+  async execute(a){const n={};for(const k of["target","turnout","win"])if(a[k]!=null&&isFinite(+a[k])&&+a[k]>=0&&+a[k]<=(k=="target"?100000:100))n[k]=+a[k];if(!Object.keys(n).length)return{error:"No valid numbers"};ST={...ST,...n,...(n.target!=null?{tconf:1}:{})};Store.saveSettings(ST).catch(wErr);return{ok:true,set:n}}},
  {name:"set_promises",description:"Save what the candidate promises, one promise per line. Only when the person states them.",inputSchema:{type:"object",properties:{promises:{type:"string"}},required:["promises"]},
   async execute({promises}){ST={...ST,facts:String(promises).slice(0,2000)};Store.saveSettings(ST).catch(wErr);return{ok:true}}},
  {name:"set_candidate_name",description:"Set the candidate name used in messages.",inputSchema:{type:"object",properties:{name:{type:"string"}},required:["name"]},
@@ -579,9 +579,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1045";
+const BUILD="20261203-1128";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1045")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1128")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -963,4 +963,222 @@ button.prow:active{background:var(--c2)}.prow .pm{flex:1;min-width:0}.prow .pm b
 @media (max-height:480px){#msheet{height:calc(100dvh - 12px);bottom:6px}#cpart{display:none}}
 .bub{overflow-wrap:anywhere;word-break:break-word;min-width:0}#chatlog{overflow-x:hidden}
 </style>
+<style>
+/* ===== v7 laptop-first layout, fast tagging, filters, dashboard home ===== */
+.kb{display:inline-block;min-width:20px;padding:0 5px;margin-right:8px;border-radius:5px;background:#ffffff1c;font:600 12px/20px ui-monospace,Menlo,Consolas,monospace;text-align:center;color:inherit}
+.prow2{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--c);border:1px solid var(--b);border-radius:10px;padding:8px 10px;margin:0 0 8px;cursor:pointer;color:var(--t);min-height:56px}
+.prow2:hover{border-color:#3b4254}.prow2.cur{border-color:var(--a);background:#182036;box-shadow:0 0 0 1px var(--a) inset}
+.prow2 .pm{flex:1;min-width:0;display:block}.prow2 .pm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prow2 .pm small{display:block;color:var(--m);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qk{display:none;gap:5px;flex:none}.qk .q{min-height:30px;padding:0 9px;font-size:12.5px;font-weight:650;border-radius:8px;background:color-mix(in srgb,var(--oc) 10%,#171a21);color:var(--oc);border:1px solid color-mix(in srgb,var(--oc) 40%,transparent)}.qk .q:hover{background:color-mix(in srgb,var(--oc) 24%,#171a21)}.qk .q.on{background:var(--oc);color:#0b0d12;border-color:var(--oc)}
+.pbar{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:14px}
+.pbar .fchips{margin:10px 0 4px;flex-wrap:wrap;overflow:visible}.pbar .fchips button{min-height:32px;padding:0 12px;font-size:13.5px;background:#20242d;color:#cdd3de;border-radius:99px}.pbar .fchips button.on{background:var(--a);color:#fff}.pbar .fchips button b{font-weight:650;margin-left:6px;opacity:.75;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.pbar .fchips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.pbar .fchips button{flex:none}}
+.pbar .vw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 0}.pbar .vw span.l{font-size:12px;color:var(--m);margin-right:2px}.pbar .vw button{min-height:28px;padding:0 10px;font-size:12.5px;border-radius:7px;background:transparent;color:#8fb0ff;border:1px dashed #394362}.pbar .vw button.x{padding:0 6px;border:0;color:var(--m)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin-top:10px}.fgrid label{display:grid;gap:3px;font-size:11.5px;color:var(--m)}.fgrid select{font-size:14px;padding:7px 8px;width:100%}
+.prow1{display:flex;gap:8px;align-items:center}.prow1 .search{flex:1;min-width:0}.fbtn{min-height:42px;padding:0 14px;white-space:nowrap}.fbtn.hot{border-color:var(--a);color:#8fb0ff}.srt{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--m);white-space:nowrap}.srt select{font-size:13.5px;padding:8px}
+.psum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0 10px;color:var(--m);font-size:13.5px}.psum b{color:var(--t)}.psum select{font-size:13.5px;padding:6px 8px}
+.plist{display:block}
+.hist{display:flex;gap:8px;margin:10px 0 0}.hy{flex:1;border-radius:9px;padding:6px 8px;background:#1c212b;border:1px solid var(--b);font-size:12.5px;color:var(--m)}.hy b{display:block;color:var(--t);font-size:12px;font-weight:600}.hy.yes{border-color:#2c5c47;color:#8bd9ae}
+.mkrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.mkrow button{min-height:40px;font-size:13px;padding:0 6px;background:#20242d;color:var(--t);border:1px solid #333946}.mkrow button.on{background:#1f3a2c;border-color:#2c5a41;color:#7ddca6}
+.kbhint{margin-top:18px;font-size:12px;color:var(--m);line-height:1.9}.kbhint .kb{margin-right:4px}
+#toastu{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:#2a303b;color:#fff;padding:8px 8px 8px 18px;border-radius:99px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .2s;z-index:95;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}#toastu.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}#toastu button{min-height:30px;padding:0 14px;background:#3a4252;color:#fff;border-radius:99px}
+/* home dashboard */
+.hd-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:14px}.hd-top h1{margin:0}
+.hd-grid{display:grid;grid-template-columns:1fr;gap:14px}.hd-grid>div{min-width:0}.hd-col{display:grid;gap:14px;align-content:start}
+.hd-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.al-side{display:none}.hd-card h3{flex-wrap:wrap;gap:4px 12px}.hd-k{display:block;text-align:left;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px 14px;min-height:0;color:var(--t)}.hd-k:hover{border-color:#3b4254}.hd-k b{display:block;font-size:28px;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums}.hd-k span{display:block;font-size:12.5px;color:var(--m);margin-top:3px}
+.hd-card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:16px}.hd-card h3{margin:0 0 10px;font-size:14px;font-weight:650;display:flex;justify-content:space-between;align-items:baseline}.hd-card h3 a{font-size:12.5px;font-weight:500}
+.hd-alert{display:block;padding:9px 11px;border-radius:9px;background:#2a2316;border:1px solid #43371f;color:#ecc886;font-size:13.5px;margin-bottom:8px}.hd-alert a{color:#ffd88a;font-weight:600}.hd-alert.info{background:#162033;border-color:#26375a;color:#a9c1ff}
+.hd-bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#252a34;margin:10px 0}.hd-bar i{display:block}
+.hd-leg{display:grid;gap:5px;font-size:13px}.hd-leg div{display:flex;align-items:center;gap:8px}.hd-leg i{width:10px;height:10px;border-radius:3px;flex:none}.hd-leg em{margin-left:auto;font-style:normal;color:var(--m);font-variant-numeric:tabular-nums}.hd-leg b{font-variant-numeric:tabular-nums}
+.hd-ins{display:grid;gap:9px;font-size:13.5px}.hd-ins p{margin:0;line-height:1.45}.hd-ins button{min-height:28px;font-size:12.5px;padding:0 10px;margin-left:6px;background:#20242d;border:1px solid #333946;color:#8fb0ff}
+.hd-big{font-size:34px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}.hd-big small{font-size:14px;color:var(--m);font-weight:400}
+@media(min-width:1000px){
+ main{max-width:none;padding:26px 28px 70px}
+ body.cs-open main{padding-right:524px}
+ #csheet{left:auto!important;right:0;top:0;bottom:0;width:496px!important;transform:none!important;border-left:1px solid var(--b);border-right:0!important;box-shadow:-24px 0 50px -30px rgba(0,0,0,.8);z-index:40;padding:22px 22px 30px}
+ .qk{display:flex}.prow2 .spill{display:none}
+ .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:0 12px}
+ .hd-grid{grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:start}
+ .hd-kpis{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.al-top{display:none}.al-side{display:block}
+ 
+}
+@media(min-width:1500px){.hd-grid{grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr)}}
+@media(max-width:999px){.hd-kpis{grid-template-columns:repeat(2,1fr)}.hist{flex-wrap:wrap}}
+@media(max-width:700px){.al-top .hd-alert.info{display:none}.srt{display:none}.prow1{flex-wrap:wrap}.prow1 .search{flex-basis:100%}#toastu{bottom:calc(88px + env(safe-area-inset-bottom))}.pbar{padding:10px}.fgrid{grid-template-columns:1fr 1fr}.hd-top{flex-direction:column;align-items:flex-start;gap:8px}}
+</style>
+<script>
+(function(){
+const wide=()=>matchMedia("(min-width:1000px)").matches;
+const VKEY={5:"1",4:"2",3:"3",2:"4",1:"5"},KS={1:5,2:4,3:3,4:2,5:1},QL={5:"Yes",4:"Lean",3:"Und",2:"Lean-",1:"No"};
+const nv=m=>m.v?[...m.v].filter(x=>x!="N").length:null;
+const tierName=n=>n===null?"":n==3?"all 3":n==2?"2 of 3":n==1?"1 of 3":"none";
+const F0=()=>({vh:"",yr:"",mode:"",called:"",msgd:"",has:"",known:"",sort:"pri"});
+UI.F=UI.F||F0();
+const STAT=[["call","To call"],["fu","Follow-ups due"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["dnc","Do not contact"],["all","Everyone"]];
+const VIEWS=[["Call first",{st:"call",F:{}}],["Undecided who always vote",{st:"und",F:{vh:"3"}}],["Not marked, voted 2+",{st:"unm",F:{vh:"2+"}}],["Supporters not messaged",{st:"sup",F:{msgd:"no"}}],["Never voted, not marked",{st:"unm",F:{vh:"0"}}]];
+function ctx(){const p=M.map(m=>last10(m.p)),sp={};p.forEach(x=>{if(x.length==10)sp[x]=(sp[x]||0)+1});return{td:todayS(),p,sp,call:new Set(callRank(""))}}
+function stOK(st,i,t,c){switch(st){case"call":return c.call.has(i);case"und":return t.s==3;case"sup":return t.s>=4;case"opp":return !!t.s&&t.s<=2;case"unm":return !t.s&&!t.sk&&!t.dnc;case"rep":return !!t.sd&&!t.s&&!t.sk;case"dnc":return !!t.dnc;case"fu":return (t.s==3||t.s==4)&&!t.dnc&&(!t.cd||daysBetween(t.cd,c.td)>=7);case"vh":return !!(UI.vht&&UI.vht(M[i]));default:return true}}
+function oOK(F,m,i,t,c){
+ if(F.vh){const n=nv(m);if(n===null)return false;if(F.vh=="2+"){if(n<2)return false}else if(n!=+F.vh)return false}
+ if(F.yr){const k=["2022","2024","2025"].indexOf(F.yr);if(!m.v||m.v[k]=="N")return false}
+ if(F.mode){if(!m.v)return false;const o=/O/.test(m.v),p=/P/.test(m.v);if(F.mode=="on"&&!(o&&!p))return false;if(F.mode=="ph"&&!(p&&!o))return false;if(F.mode=="sw"&&!(o&&p))return false}
+ if(F.called=="yes"&&!t.cd)return false;if(F.called=="no"&&t.cd)return false;if(F.called=="today"&&t.cd!=c.td)return false;
+ if(F.msgd=="yes"&&!t.sd)return false;if(F.msgd=="no"&&t.sd)return false;
+ if(F.has){const p=c.p[i];if(F.has=="phone"&&p.length!=10)return false;if(F.has=="nophone"&&p.length==10)return false;if(F.has=="email"&&!m.e)return false;if(F.has=="noemail"&&m.e)return false;if(F.has=="shared"&&!(p.length==10&&c.sp[p]>1))return false}
+ if(F.known=="yes"&&!m.k)return false;if(F.known=="no"&&m.k)return false;
+ return true}
+function plist(){const F=UI.F,c=ctx(),q=(UI.pq||"").trim().toLowerCase(),area=UI.area||"",st=q?"all":(UI.pf||"call");
+ const L=[],sc={},ac={},oc={};STAT.forEach(([k])=>sc[k]=0);
+ const OPT={vh:["","3","2","1","0","2+"],yr:["","2022","2024","2025"],mode:["","on","ph","sw"],called:["","yes","no","today"],msgd:["","yes","no"],has:["","phone","nophone","email","noemail","shared"],known:["","yes","no"]};
+ Object.keys(OPT).forEach(k=>{oc[k]={};OPT[k].forEach(v=>oc[k][v]=0)});
+ for(let i=0;i<M.length;i++){const m=M[i],t=tg(i);if(q&&!((m.n+" "+(m.a||"")+" "+m.p+" "+m.id).toLowerCase().includes(q)))continue;
+  const inArea=!area||m.a==area,okAll=oOK(F,m,i,t,c);const sok=stOK(st,i,t,c);
+  if(inArea){if(okAll)STAT.forEach(([k])=>{if(stOK(k,i,t,c))sc[k]++});
+   if(sok)Object.keys(OPT).forEach(k=>{const F2={...F};OPT[k].forEach(v=>{F2[k]=v;if(oOK(F2,m,i,t,c))oc[k][v]++})})}
+  if(okAll&&sok){ac[m.a||""]=(ac[m.a||""]||0)+1;if(inArea)L.push(i)}}
+ const so=F.sort||"pri";
+ if(so=="pri"&&st=="call"){const r=callRank(area),pos=new Map(r.map((x,k)=>[x,k]));L.sort((a,b)=>pos.get(a)-pos.get(b))}
+ else if(so=="pri"){L.sort((a,b)=>((nv(M[b])??-1)-(nv(M[a])??-1))||M[a].n.localeCompare(M[b].n))}
+ else if(so=="name")L.sort((a,b)=>M[a].n.localeCompare(M[b].n));
+ else if(so=="area")L.sort((a,b)=>(M[a].a||"~").localeCompare(M[b].a||"~")||M[a].n.localeCompare(M[b].n));
+ else if(so=="vhi")L.sort((a,b)=>((nv(M[b])??-1)-(nv(M[a])??-1))||M[a].n.localeCompare(M[b].n));
+ else if(so=="vlo")L.sort((a,b)=>((nv(M[a])??9)-(nv(M[b])??9))||M[a].n.localeCompare(M[b].n));
+ else if(so=="old")L.sort((a,b)=>String(tg(a).cd||"").localeCompare(String(tg(b).cd||""))||M[a].n.localeCompare(M[b].n));
+ return{L,sc,oc,ac,st}}
+const SORTS=[["pri","Priority"],["name","Name A to Z"],["area","Area"],["vhi","Most past votes"],["vlo","Fewest past votes"],["old","Longest since called"]];
+const FLAB={vh:["Voted before",{"":"Any","3":"All 3 elections","2":"2 of 3","1":"1 of 3","0":"Never","2+":"2 or 3"}],yr:["Voted in",{"":"Any year","2022":"2022","2024":"2024","2025":"2025"}],mode:["How they voted",{"":"Any","on":"Online only","ph":"Physical only","sw":"Switched"}],called:["Called",{"":"Any","yes":"Called","no":"Not called","today":"Called today"}],msgd:["Messaged",{"":"Any","yes":"Messaged","no":"Not messaged"}],has:["Contact",{"":"Any","phone":"Has phone","nophone":"No phone","email":"Has email","noemail":"No email","shared":"Shared phone"}],known:["Known to him",{"":"Any","yes":"Known","no":"Not known"}]};
+const views=()=>{try{return JSON.parse(localStorage.getItem("tars_views"))||[]}catch(e){return[]}};
+const saveViews=v=>{try{localStorage.setItem("tars_views",JSON.stringify(v))}catch(e){}};
+window.applyView=(st,F,area)=>{UI.pf=st;UI.F={...F0(),...F};UI.area=area||"";UI.pq="";UI.pcount=0;UI.csDismissed=false;render()};
+window.applyBuilt=k=>{const v=VIEWS[k][1];applyView(v.st,v.F)};
+window.applySaved=k=>{const v=views()[k];if(v)applyView(v.st,v.F,v.area)};
+window.delSaved=k=>{const v=views();v.splice(k,1);saveViews(v);render()};
+window.saveView=()=>{const n=((document.getElementById("svn")||{}).value||"").trim().slice(0,30);if(!n)return;const v=views();v.push({n,st:UI.pf||"call",F:{...UI.F},area:UI.area||""});saveViews(v);UI.svn=false;toast("View saved");render()};
+window.setF=(k,v)=>{UI.F[k]=v;UI.pcount=0;render()};
+window.setSt=k=>{UI.pf=k;UI.pcount=0;UI.vhl="";render()};
+window.goSt=(st,F)=>{UI.pf=st;UI.F={...F0(),...(F||{})};UI.pq="";UI.area="";UI.pcount=0;UI.csDismissed=false;UI.cur=null;location.hash="calls"};
+const Vcalls0=V.calls;
+V.calls=()=>{if(!M.length)return Vcalls0();
+ if(!UI.pf)UI.pf=callRank("").length?"call":"all";
+ const w=wide(),{L,sc,oc,ac,st}=plist(),cnt=UI.pcount||(w?120:40),area=UI.area||"",F=UI.F;UI.vis=L;
+ const ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort();
+ const act=Object.keys(FLAB).filter(k=>F[k]).length+(area?1:0);
+ const chips=(st=="vh"&&UI.vhl?`<button class="on">${esc(UI.vhl)}</button>`:"")+STAT.map(([k,l])=>`<button class="${k==st?"on":""}" onclick="setSt('${k}')">${l}<b>${sc[k].toLocaleString()}</b></button>`).join("");
+ const sel=Object.keys(FLAB).map(k=>`<label>${FLAB[k][0]}<select onchange="setF('${k}',this.value)">${Object.entries(FLAB[k][1]).map(([v,l])=>`<option value="${v}" ${F[k]==v?"selected":""}>${l} (${(oc[k][v]||0).toLocaleString()})</option>`).join("")}</select></label>`).join("")+`<label>Area<select onchange="UI.area=this.value;UI.pcount=0;render()"><option value="">All areas</option>${ar.map(a=>`<option value="${esc(a)}" ${a==area?"selected":""}>${esc(a)} (${(ac[a]||0).toLocaleString()})</option>`).join("")}</select></label>`;
+ const sv=views(),vw=`<div class="vw"><span class="l">Quick views</span>${VIEWS.map((v,k)=>`<button onclick="applyBuilt(${k})">${v[0]}</button>`).join("")}${sv.map((v,k)=>`<button onclick="applySaved(${k})">${esc(v.n)}</button><button class="x" title="Remove" onclick="delSaved(${k})">✕</button>`).join("")}${UI.svn?`<input id="svn" placeholder="Name this view" style="width:150px;padding:5px 8px;font-size:13px" onkeydown="if(event.key=='Enter')saveView()"><button onclick="saveView()">Save</button>`:`<button onclick="UI.svn=true;render();setTimeout(()=>{const e=document.getElementById('svn');e&&e.focus()},30)">+ Save this view</button>`}</div>`;
+ const rows=L.slice(0,cnt).map(prow2).join("")||`<div class="card">No one matches. Loosen a filter above.</div>`;
+ return`<h1>People</h1>
+ <div class="pbar"><div class="prow1"><input id="pq" class="search" style="margin:0" placeholder="Search name, phone, ID or area" value="${esc(UI.pq||"")}" oninput="UI.pq=this.value;UI.pcount=0;render()"><button class="o fbtn ${act?"hot":""}" onclick="UI.fopen=!UI.fopen;render()">Filters${act?" ("+act+")":""} ${UI.fopen?"▴":"▾"}</button><label class="srt">Sort <select onchange="setF('sort',this.value)">${SORTS.map(([v,l])=>`<option value="${v}" ${(F.sort||"pri")==v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ ${(UI.pq||"").trim()?`<p class="mut" style="margin:6px 0 0">Searching everyone. Clear the box to use the status filter.</p>`:""}
+ <div class="fchips">${chips}</div>${UI.fopen?`<div class="fgrid">${sel}</div>`:""}${w||UI.fopen?vw:""}</div>
+ <div class="psum"><span><b>${L.length.toLocaleString()}</b> ${L.length==1?"person":"people"}</span>${act?`<button class="o" style="min-height:28px;font-size:12.5px;padding:0 10px" onclick="UI.F=F0x();UI.area='';UI.pcount=0;render()">Clear filters</button>`:""}</div>
+ <div class="plist">${rows}</div>${L.length>cnt?`<button class="o" style="width:100%;margin-top:8px" onclick="UI.pcount=${cnt+120};render()">Show more (${(L.length-cnt).toLocaleString()} left)</button>`:""}`};
+window.F0x=F0;
+/* rows */
+window.prow2=function(i){const m=M[i],t=tg(i),n=nv(m);
+ return`<div class="prow prow2${UI.csOpen&&i==UI.cur?" cur":""}" data-i="${i}" tabindex="0" role="button" onclick="openRow(${i})">${avc(m.n)}<span class="pm"><b>${esc(m.n)}</b><small>${esc(m.a||"")}${m.a?" · ":""}${lastTouch(t)}${n===null?"":" · voted "+tierName(n)}${t.dnc?" · do not contact":""}</small></span><span class="qk">${[5,4,3,2,1].map(s=>`<button class="q${t.s==s?" on":""}" style="--oc:${SDOT[s]}" title="${SL[s]}" onclick="event.stopPropagation();qtag(${i},${s})">${QL[s]}</button>`).join("")}</span>${t.s?`<span class="spill" style="background:${SDOT[t.s]}22;color:${SDOT[t.s]}">${SL[t.s]}</span>`:`<span class="spill" style="background:#ffffff12;color:#9aa3b2">New</span>`}</div>`};
+window.openRow=function(i){const v=(location.hash||"#today").slice(1);if(wide()&&v!="calls"){UI.pf=UI.pf||"call";UI.pq="";UI.cur=i;UI.csDismissed=false;location.hash="calls";return}openContact(i)};
+/* undo */
+UI.us=UI.us||[];
+function pushUndo(i){UI.us.push({i,prev:TG[i]?{...TG[i]}:{}});if(UI.us.length>30)UI.us.shift()}
+window.undoTag=function(){const u=UI.us.pop();if(!u)return toast("Nothing to undo");TG[u.i]=u.prev;Store.setTag(u.i,u.prev).catch(wErr);const e=document.getElementById("toastu");if(e)e.className="";toast("Undone: "+M[u.i].n.split(" ")[0]);if(UI.csOpen)UI.cur=u.i;render();if(UI.csOpen){csShow();hl()}};
+function toastU(t){let e=document.getElementById("toastu");if(!e){e=document.createElement("div");e.id="toastu";document.body.appendChild(e)}e.innerHTML='<span></span><button onclick="undoTag()">Undo</button>';e.firstChild.textContent=t;e.className="show";clearTimeout(toastU.k);toastU.k=setTimeout(()=>{e.className=""},5000)}
+window.qtag=function(i,s){const v=(UI.csList&&UI.csList.length?UI.csList:UI.vis)||[],k=v.indexOf(i),nx=k>=0?v[k+1]:null,adv=wide()&&UI.csOpen&&UI.cur==i&&nx!=null;pushUndo(i);setT(i,{s,sk:0,cd:todayS()});toastU(SL[s]+": "+M[i].n.split(" ")[0]);if(adv){UI.cur=nx;csShow();hl()}};
+/* panel */
+function hl(){document.querySelectorAll(".prow2.cur").forEach(e=>e.classList.remove("cur"));if(!UI.csOpen)return;const e=document.querySelector('.prow2[data-i="'+UI.cur+'"]');if(e){e.classList.add("cur");e.scrollIntoView({block:"nearest"})}}
+window.openContact=function(i){UI.cur=i;UI.csList=(UI.vis||[]).slice();if(!UI.csList.includes(i))UI.csList.unshift(i);UI.csDismissed=false;csShow();hl()};
+window.csShow=function(){let e=document.getElementById("csheet");if(!e){e=document.createElement("div");e.id="csheet";document.body.appendChild(e)}const same=e.dataset.i==String(UI.cur),st=e.scrollTop;e.innerHTML=csHtml();e.dataset.i=UI.cur;e.classList.add("open");UI.csOpen=true;document.body.classList.toggle("cs-open",wide());document.body.style.overflow=wide()?"":"hidden";e.scrollTop=same?st:0};
+window.csClose=function(){const e=document.getElementById("csheet");if(e)e.classList.remove("open");UI.csOpen=false;if(wide())UI.csDismissed=true;document.body.classList.remove("cs-open");document.body.style.overflow="";hl()};
+window.csNext=function(adv){const v=UI.csList||[],k=v.indexOf(UI.cur),nx=v[k+1];if(adv){if(nx!=null){UI.cur=nx;csShow();hl()}else{toast("That was the last one on this list");if(!wide())csClose()}}else csShow()};
+window.csPrev=function(){const v=UI.csList||[],k=v.indexOf(UI.cur);if(k>0){UI.cur=v[k-1];csShow();hl()}};
+window.csOutcome=function(s){const i=UI.cur;pushUndo(i);setT(i,{s,sk:0,cd:todayS()});toastU(SL[s]+": "+M[i].n.split(" ")[0]);csNext(true)};
+window.csNoAnswer=function(){const i=UI.cur;pushUndo(i);setT(i,{cd:todayS()});toastU("No answer: "+M[i].n.split(" ")[0]);csNext(true)};
+window.csMark=function(k){const i=UI.cur,t=tg(i);pushUndo(i);if(k=="sd")setT(i,{sd:t.sd==todayS()?"":todayS()});else if(k=="cd")setT(i,{cd:t.cd==todayS()?"":todayS()});else if(k=="v")setT(i,{v:t.v?0:1});if(UI.csOpen)csShow()};
+window.csNoteSave=function(){const i=UI.cur,v=((document.getElementById("cs_note")||{}).value||"").trim().slice(0,500);if(v===(tg(i).nt||""))return;setT(i,{nt:v});toast("Note saved")};
+window.csHtml=function(){const i=UI.cur,m=M[i],t=tg(i),d=draft(m,"",UI.lang||0),p=last10(m.p),pos=(UI.csList||[]).indexOf(i)+1,tot=(UI.csList||[]).length,td=todayS(),cand=(ST.cand||"").trim();
+ const hist=m.v?`<div class="hist">${["2022","2024","2025"].map((y,k)=>`<div class="hy ${m.v[k]=="N"?"":"yes"}"><b>${y}</b>${m.v[k]=="O"?"Voted online":m.v[k]=="P"?"Voted physically":"Did not vote"}</div>`).join("")}</div>`:"";
+ return`<div class="cs-top"><button class="cs-x" onclick="csClose()" aria-label="Close">${svg("back")}</button><span class="mut">${tot>1?pos+" of "+tot.toLocaleString():""}</span><button class="cs-n o" onclick="csPrev()" ${pos>1?"":"disabled"}>Back</button><button class="cs-n o" onclick="csNext(true)">Next</button></div>
+ <div class="cs-who">${avc(m.n)}<div><div class="cs-name">${esc(m.n)}</div><div class="mut">${esc(m.a||"")}${m.a?" · ":""}${p.length==10?"":"no phone · "}${lastTouch(t)}${m.id?" · ID "+esc(m.id):""}</div></div></div>
+ ${t.s?`<span class="spill big" style="background:${SDOT[t.s]}22;color:${SDOT[t.s]};margin-top:10px">${SL[t.s]}</span>`:""}${t.dnc?'<span class="spill big" style="background:#ef535022;color:#ef5350;margin:10px 0 0 6px">Do not contact</span>':""}${hist}
+ <div class="cs-sec">Where do they stand?</div><div class="outs">${[5,4,3,2,1].map(s=>`<button class="out" style="--oc:${SDOT[s]};${t.s==s?"box-shadow:0 0 0 2px "+SDOT[s]+" inset":""}" onclick="csOutcome(${s})"><span class="kb">${VKEY[s]}</span>${SL[s]}</button>`).join("")}<button class="out" style="--oc:#6b7280" onclick="csNoAnswer()"><span class="kb">C</span>No answer</button></div>
+ <div class="mkrow"><button class="${t.cd==td?"on":""}" onclick="csMark('cd')">Called today</button><button class="${t.sd==td?"on":""}" onclick="csMark('sd')">Messaged today</button><button class="${t.v?"on":""}" onclick="csMark('v')">Voted</button><button onclick="csDnc()">Do not contact</button></div>
+ <div class="kbhint" style="margin-top:12px"><span class="kb">1</span>-<span class="kb">5</span> stance, then next &nbsp; <span class="kb">C</span> no answer &nbsp; <span class="kb">J</span> next &nbsp; <span class="kb">K</span> back &nbsp; <span class="kb">N</span> note &nbsp; <span class="kb">U</span> undo &nbsp; <span class="kb">/</span> search &nbsp; <span class="kb">Esc</span> close</div>
+ <div class="cs-sec">Note</div><textarea id="cs_note" rows="3" style="width:100%" placeholder="Anything worth remembering (N to type, Ctrl+Enter to save)" onchange="csNoteSave()" onkeydown="if(event.key=='Enter'&&(event.ctrlKey||event.metaKey)){this.blur()}">${esc(t.nt||"")}</textarea>
+ <div class="cs-act">${p.length==10&&!t.dnc?`<a class="bigact call" href="${isDemo(m)?"javascript:toast('Demo member: no real call is made')":"tel:+91"+p}">${svg("tel")}Call</a>`:""}${validPhone(m)&&!t.dnc&&cand?`<a class="bigact wa" ${isDemo(m)?"":'target="_blank" rel="noopener"'} href="${waLink(m,d)}" onclick="setTimeout(()=>setT(${i},{sd:todayS()}),400)">${svg("wa")}WhatsApp</a>`:""}</div>
+ ${cand?`<div class="cs-sec">What to say</div><div class="seg">${["English","Marathi","Hindi"].map((l,k)=>`<button class="${k==(UI.lang||0)?"on":""}" onclick="UI.lang=${k};csShow()">${l}</button>`).join("")}</div><div class="msg" style="white-space:pre-wrap;margin-top:8px">${esc(d)}</div>`:`<div class="card" style="margin-top:14px"><b>Set the candidate's name to unlock messages</b><p class="mut">WhatsApp and scripts need it. <a href="#setup" onclick="csClose()">Open Setup</a></p></div>`}
+<div style="height:20px"></div>`};
+/* keyboard */
+addEventListener("keydown",e=>{const a=document.activeElement,typing=!!a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable);
+ if(e.key=="Escape"){if(typing){a.blur();return}if(UI.csOpen)csClose();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="z"&&!typing){e.preventDefault();undoTag();return}
+ if(typing||e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toLowerCase(),onP=(location.hash||"#today").slice(1)=="calls";
+ if(k=="/"&&onP){const q=document.getElementById("pq");if(q){e.preventDefault();q.focus();q.select()}return}
+ if((k=="enter"||k==" ")&&a&&a.classList&&a.classList.contains("prow2")){e.preventDefault();openRow(+a.dataset.i);return}
+ if(!UI.csOpen||!M[UI.cur])return;
+ if(KS[k]){e.preventDefault();csOutcome(KS[k])}
+ else if(k=="j"||k=="arrowdown"||k=="arrowright"){e.preventDefault();csNext(true)}
+ else if(k=="k"||k=="arrowup"||k=="arrowleft"){e.preventDefault();csPrev()}
+ else if(k=="c"){e.preventDefault();csNoAnswer()}
+ else if(k=="n"){e.preventDefault();const n=document.getElementById("cs_note");if(n)n.focus()}
+ else if(k=="u"){e.preventDefault();undoTag()}
+ else if(k=="m"){e.preventDefault();csMark("sd")}
+ else if(k=="v"){e.preventDefault();csMark("v")}});
+/* keep the panel in step with every render on the People screen */
+const R0=render;render=function(){R0();try{document.querySelectorAll('body>.card').forEach(e=>{if(/Connect this phone/.test(e.textContent))e.style.display=UI.demo?'none':''});const v=(location.hash||"#today").slice(1),sh=document.getElementById("csheet");
+ if(v=="calls"&&wide()&&UI.vis&&UI.vis.length){const ed=document.activeElement&&sh&&sh.contains(document.activeElement)&&document.activeElement.tagName=="TEXTAREA";
+  if(!UI.csOpen&&!UI.csDismissed){UI.cur=UI.vis.includes(UI.cur)?UI.cur:UI.vis[0];UI.csList=UI.vis.slice();if(!UI.csList.includes(UI.cur))UI.csList.unshift(UI.cur);csShow()}
+  else if(UI.csOpen&&!ed&&M[UI.cur])csShow();
+  hl()}
+ else if(v!="calls"&&UI.csOpen&&wide()){if(sh)sh.classList.remove("open");UI.csOpen=false;UI.csDismissed=false;document.body.classList.remove("cs-open")}
+ else if(v=="calls"&&UI.csOpen&&wide()&&UI.vis&&!UI.vis.length){csClose();UI.csDismissed=false}
+}catch(e){}};
+addEventListener("resize",()=>{document.body.classList.toggle("cs-open",wide()&&!!UI.csOpen);if(UI.csOpen&&!wide())document.body.style.overflow="hidden"});
+/* ---------- Home dashboard ---------- */
+const T0=V.today;
+V.today=()=>{if(!M.length)return T0();
+ const td=todayS(),dv=daysToVote(),P=dayPlan(),cand=(ST.cand||"").trim(),L=x=>x.toLocaleString(),hr=new Date(Date.now()+19800000).getUTCHours(),gr=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+ const c={5:0,4:0,3:0,2:0,1:0},o={unm:0,dnc:0,wait:0,ct:0,mt:0,nv:0,noPhone:0};const fu=[];
+ const h={all3:0,a3s:0,a3u:0,a3n:0,on3:0,ph3:0,sw3:0,two:0,none:0,reg_und:0,reg_unm:0,has:0};
+ M.forEach((m,i)=>{const t=tg(i),ph=last10(m.p).length==10;if(!ph)o.noPhone++;if(t.s)c[t.s]++;else if(!t.sk&&!t.dnc)o.unm++;if(t.dnc)o.dnc++;if(t.sd&&!t.s&&!t.sk)o.wait++;if(t.cd==td)o.ct++;if(t.sd==td)o.mt++;if(t.s>=4&&!t.v)o.nv++;
+  if((t.s==3||t.s==4)&&!t.dnc&&(!t.cd||daysBetween(t.cd,td)>=7))fu.push(i);
+  if(m.v){h.has++;const n=nv(m);if(n==3){h.all3++;if(t.s>=4)h.a3s++;else if(t.s==3)h.a3u++;else if(!t.s)h.a3n++;if(!/P/.test(m.v))h.on3++;else if(!/O/.test(m.v))h.ph3++;else h.sw3++}else if(n==2)h.two++;else if(n==0)h.none++;
+   if(n>=2&&!t.dnc){if(t.s==3)h.reg_und++;else if(!t.s&&!t.sk)h.reg_unm++}}});
+ fu.sort((a,b)=>String(tg(a).cd||"").localeCompare(String(tg(b).cd||"")));
+ const sup=c[5]+c[4],opp=c[1]+c[2],tag=sup+c[3]+opp,top=callRank("").slice(0,8),left=Math.max(0,P.need-P.f),pr=Math.min(100,P.need?Math.round(100*P.f/P.need):0);
+ const alerts=[];
+ if(!cand)alerts.push(`<div class="hd-alert">Candidate name is not set, so messages cannot go out. <a href="#setup">Set it in Setup</a></div>`);
+ if(!ST.tconf)alerts.push(`<div class="hd-alert">The votes-needed target (${L(+ST.target||0)}) is a starting default, not confirmed. In a one-seat race the winning number depends on turnout and rivals. <a href="#setup">Confirm or change it</a></div>`);
+ if(!String(ST.facts||"").trim())alerts.push(`<div class="hd-alert info">Promises are not added yet, so TARS cannot draft replies. <a href="#setup">Add them</a></div>`);
+ if(o.noPhone)alerts.push(`<div class="hd-alert info">${L(o.noPhone)} members have no usable phone number. <a href="javascript:goSt('all',{has:'nophone'})">See them</a></div>`);
+ if(dv<=3&&o.nv)alerts.push(`<div class="hd-alert"><b>${L(o.nv)}</b> supporters have not voted yet. <a href="#votes">Open voting day</a></div>`);
+ let bk=false;try{bk=localStorage.getItem("tars_bk")==td}catch(e){}if(!bk&&!UI.demo&&window.tarsMedia)alerts.push(`<div class="hd-alert info">No backup today yet. <a href="javascript:backup()">Back up now</a></div>`);
+ const k=(b,l,st,F)=>`<button class="hd-k" onclick="goSt('${st}',${JSON.stringify(F||{}).replace(/"/g,"&quot;")})"><b>${L(b)}</b><span>${l}</span></button>`;
+ const bar=[5,4,3,2,1].filter(s=>c[s]).map(s=>`<i style="width:${100*c[s]/Math.max(1,tag)}%;background:${SDOT[s]}" title="${SL[s]} ${c[s]}"></i>`).join("");
+ const rowsOf=a=>a.map(prow2).join("");
+ const ins=h.has?`<div class="hd-card"><h3>What past elections tell us <span class="mut" style="font-weight:400">2022, 2024, 2025</span></h3><div class="hd-ins">
+  <p><b>${L(h.all3)}</b> members voted in all three elections. <b>${L(h.a3s)}</b> are with you, <b>${L(h.a3u)}</b> undecided, <b>${L(h.a3n)}</b> not marked yet. <button onclick="goSt('unm',{vh:'3'})">Not marked</button></p>
+  <p>Of those, <b>${L(h.on3)}</b> always vote online, <b>${L(h.ph3)}</b> always in person, <b>${L(h.sw3)}</b> switch between the two.</p>
+  <p><b>${L(h.reg_und+h.reg_unm)}</b> regular voters (2 or 3 times) are undecided or not marked yet. Win these first. <button onclick="goSt('und',{vh:'2+'})">Undecided</button><button onclick="goSt('unm',{vh:'2+'})">Not marked</button></p>
+  <p><b>${L(h.two)}</b> voted twice, and <b>${L(h.none)}</b> have not voted in any of the three.</p></div></div>`:"";
+ return`<div class="hd-top"><div><div class="mut">${gr}${cand?", "+esc(cand.split(" ")[0]):""}</div><h1>${cand?esc(cand.split(" ")[0])+"'s campaign":"Your campaign"}</h1></div><div class="hd-big">${dv>0?`${dv} <small>${dv==1?"day":"days"} to the vote</small>`:`<small>Voting is open</small>`}</div></div>
+ ${alerts.length?`<div class="al-top">${alerts.join("")}</div>`:""}
+ <div class="hd-kpis" style="margin-bottom:14px">${k(sup,"With you","sup")}${k(c[3],"Undecided","und")}${k(opp,"Against","opp")}${k(o.unm,"Not marked yet","unm")}${k(o.wait,"Replies waiting","rep")}${k(o.ct,"Called today","all",{called:"today"})}${k(o.mt,"Messaged today","all",{msgd:"yes"})}</div>
+ <div class="hd-grid"><div class="hd-col">
+  <div class="hd-card"><h3>Progress to your number <a href="#setup">Change target</a></h3><div class="hd-big">${L(P.f)} <small>of ${P.need?L(P.need):"?"} supporters needed</small></div><div class="hd-bar"><i style="width:${pr}%;background:var(--g)"></i></div><div class="mut" style="font-size:13px">${P.need?(left?L(left)+" more to reach it. ":"You have the numbers. Now get them to vote. "):""}Target ${L(+ST.target||0)} votes at ${+ST.turnout||0}% turnout${ST.tconf?"":" (default, not confirmed)"}. Today: call ${L(P.cT)} of ${L(P.u)} undecided, message ${L(P.mT)} of ${L(P.reach)} not yet messaged.</div></div>
+  <div class="hd-card"><h3>Call next <a href="javascript:goSt('call')">See everyone (${L(M.length)})</a></h3>${rowsOf(top)||`<div class="mut">No one to call yet. Tag a few people as supporters first.</div>`}<div class="mut" style="font-size:12px;margin-top:6px">Ordered by who is undecided, who has voted in past elections and how long since the last call.</div></div>
+  ${fu.length?`<div class="hd-card"><h3>Follow-ups due <a href="javascript:goSt('fu')">All ${L(fu.length)}</a></h3>${rowsOf(fu.slice(0,5))}<div class="mut" style="font-size:12px;margin-top:6px">Undecided or leaning, not called for a week or more.</div></div>`:""}
+ </div><div class="hd-col">
+  ${alerts.length?`<div class="hd-card al-side"><h3>Needs attention</h3>${alerts.join("")}</div>`:""}
+  <div class="hd-card"><h3>Where people stand <span class="mut" style="font-weight:400">${L(tag)} marked of ${L(M.length)}</span></h3>${tag?`<div class="hd-bar">${bar}</div><div class="hd-leg">${[5,4,3,2,1].map(s=>`<div><i style="background:${SDOT[s]}"></i>${SL[s]}<em><b>${L(c[s])}</b> ${tag?Math.round(100*c[s]/tag):0}%</em></div>`).join("")}<div><i style="background:#6b7280"></i>Not marked yet<em><b>${L(o.unm)}</b></em></div></div>`:`<div class="mut">No one is marked yet. Open People and tag with one click.</div>`}</div>
+  ${ins}
+ </div></div>`};
+/* Numbers: no issue tags, honest labels */
+const N0=V.numbers;V.numbers=()=>String(N0.call(V)).replace(/<h2>What to say<\/h2><div class="card">(?:<table[\s\S]*?<\/table>|<span class="mut">[\s\S]*?<\/span>)<\/div>/,"");
+/* Setup: target is an editable, confirmable setting */
+const S0=V.setup;V.setup=function(){let h=String(S0.call(V));const note=ST.tconf?"This target is confirmed.":"This number is only a starting default (1,800 votes) and has not been confirmed. In a one-seat race the votes that win depend on turnout and who else stands, so please do not rely on it. Ask Indraneel what he is aiming for, type it here and tick the box.";
+ return h.replace('<label>Votes needed <input id="s_t"','<label>Votes needed to win (your target) <input id="s_t"').replace('<button onclick="saveSet()">Save settings</button>',`<p class="mut" style="margin:8px 0">${note}</p><label style="display:block;margin:0 0 10px"><input type="checkbox" id="s_tc" ${ST.tconf?"checked":""} style="width:auto;margin-right:8px">This target is confirmed</label><button onclick="saveSet()">Save settings</button>`)};
+const SS0=saveSet;saveSet=async function(){const old=+ST.target||0,cb=document.getElementById("s_tc"),nt=+((document.getElementById("s_t")||{}).value)||0;await SS0();ST={...ST,tconf:(cb&&cb.checked)||nt!==old||ST.tconf?1:0};try{await Store.saveSettings(ST)}catch(e){wErr(e)}render()};
+})();
+</script>
 </body></html>
