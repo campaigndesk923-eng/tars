@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1130";
+const BUILD="20261203-1135";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1130")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1135")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1178,6 +1178,7 @@ const N0=V.numbers;V.numbers=()=>String(N0.call(V)).replace(/<h2>What to say<\/h
 const S0=V.setup;V.setup=function(){let h=String(S0.call(V));const note=ST.tconf?"This target is confirmed.":"This number is only a starting default (1,800 votes) and has not been confirmed. In a one-seat race the votes that win depend on turnout and who else stands, so please do not rely on it. Ask Indraneel what he is aiming for, type it here and tick the box.";
  return h.replace('<label>Votes needed <input id="s_t"','<label>Votes needed to win (your target) <input id="s_t"').replace('<button onclick="saveSet()">Save settings</button>',`<p class="mut" style="margin:8px 0">${note}</p><label style="display:block;margin:0 0 10px"><input type="checkbox" id="s_tc" ${ST.tconf?"checked":""} style="width:auto;margin-right:8px">This target is confirmed</label><button onclick="saveSet()">Save settings</button>`)};
 const SS0=saveSet;saveSet=async function(){const old=+ST.target||0,cb=document.getElementById("s_tc"),nt=+((document.getElementById("s_t")||{}).value)||0;await SS0();ST={...ST,tconf:(cb&&cb.checked)||nt!==old||ST.tconf?1:0};try{await Store.saveSettings(ST)}catch(e){wErr(e)}render()};
+setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},50);
 })();
 </script>
 </body></html>
