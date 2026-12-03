@@ -451,7 +451,7 @@ function tTop(){const n=nextStep(),L=[],td=todayS();let rep=0,und=0;M.forEach((m
 function chatHtml(){const m=UI.chat||[];const hr=new Date(Date.now()+19800000).getUTCHours();const gr=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
  const hello=`<div class="aiw"><div class="av">${AV}</div><div class="bub ai">${gr}${ST.cand?", "+esc(ST.cand.split(" ")[0]):""}. I'm ${esc(bot())}. ${(()=>{const L=tTop();return L.length==1&&(!M.length||!ST.cand)?esc(L[0]):"Today I'd do this: "+L.map((x,i)=>(i+1)+". "+esc(x)).join(" ")+" Shall we start?"})()}</div></div><div class="chips" style="margin-left:34px">${["Yes, let's start","How are we doing?","Spoke to Mr Patil in Baner. He's with us."].map(x=>`<button class="o" onclick="setCin(this.textContent)">${esc(x)}</button>`).join("")}</div>`;
  if(!m.length&&!UI.cbusy)return hello+mailBtn();
- return hello.replace(/<div class="chips".*$/,"")+m.map((x,k)=>x.role=="user"?`<div class="bub me" style="margin-left:auto">${esc(x.content)}</div>`:`<div class="aiw"><div class="av">${AV}</div><div class="bub ai">${esc(String(x.content).replace(/\*\*|__|`/g,"").replace(/^#+\s*/gm,""))}</div></div>${(x.acts||[]).map((a,j)=>`<div class="acts" style="margin-left:34px">✓ ${esc(a.txt)} ${a.undone?"(undone)":`<button class="o" onclick="undoAct(${k},${j})">Undo</button>`}</div>`).join("")}`).join("")+mailBtn()+(UI.cbusy?`<div class="aiw"><div class="av">${AV}</div><div class="bub ai mut">${esc(bot())} is working on it…</div></div>`:"")}
+ return hello.replace(/<div class="chips".*$/,"")+m.map((x,k)=>x.role=="user"?`<div class="bub me" style="margin-left:auto">${esc(x.content)}</div>`:`<div class="aiw"><div class="av">${AV}</div><div class="bub ai">${esc(String(x.content).replace(/\*\*|__|`/g,"").replace(/^#+\s*/gm,""))}</div></div>${(x.open&&x.open.length?`<div class="openl">${x.open.map(i=>`<button class="o" onclick="closeSheet();openRow(${i})">${esc(M[i].n)}</button>`).join("")}</div>`:"")}${(x.acts||[]).map((a,j)=>`<div class="acts" style="margin-left:34px">✓ ${esc(a.txt)} ${a.undone?"(undone)":`<button class="o" onclick="undoAct(${k},${j})">Undo</button>`}</div>`).join("")}`).join("")+mailBtn()+(UI.cbusy?`<div class="aiw"><div class="av">${AV}</div><div class="bub ai mut">${esc(bot())} is working on it…</div></div>`:"")}
 function chatUpd(){const el=document.getElementById("chatlog");if(el){el.innerHTML=chatHtml();el.scrollTop=el.scrollHeight}}
 function undoAct(k,j){const a=UI.chat[k].acts[j];if(a.undone)return;if(a.pm){M[a.i]=a.pm;Store.saveMember(a.i).catch(wErr)}else{TG[a.i]=a.prev;Store.setTag(a.i,a.prev).catch(wErr)}a.undone=true;chatUpd()}
 const fm=i=>({idx:i,name:M[i].n,area:M[i].a,phoneEnds:last10(M[i].p).slice(-4),inHisContacts:!!M[i].k,stance:tg(i).s?SL[tg(i).s]:"not tagged",issue:tg(i).i||"",note:tg(i).nt||""});
@@ -477,7 +477,7 @@ function tools(){return[
    if(email!=null&&String(email).trim()){const e=String(email).trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e))return{error:"That is not a valid email address. Nothing changed."};n.e=e;ch.push("email")}
    if(area!=null&&String(area).trim()){n.a=tidyName(area).slice(0,60);ch.push("area")}
    if(!ch.length)return{error:"Nothing to change."};M[idx]=n;try{await Store.saveMember(idx)}catch(e){M[idx]=pm;wErr(e);return{error:"Could not save. Nothing changed."}}
-   UI.turn.push({i:idx,pm,txt:n.n+": "+ch.join(", ")+" updated"});return{ok:true,changed:ch,member:fm(idx)}}},
+   UI.turn.push({i:idx,pm,txt:n.n+": "+ch.join(", ")+" updated"});window.logM&&logM(idx,pm);return{ok:true,changed:ch,member:fm(idx)}}},
  {name:"email_member",description:"Prepare ONE email to ONE member who has an email address, from the campaign Gmail account. Only after find_members returned exactly one match. This does NOT send: the person sees the draft and taps Send. Give subject and body only if the person dictated or approved wording; otherwise leave them out for the standard message. Plain text, no links you invented.",inputSchema:{type:"object",properties:{idx:{type:"integer"},subject:{type:"string"},body:{type:"string"}},required:["idx"]},
   async execute({idx,subject,body}){const m=M[idx],t=tg(idx);if(!m)return{error:"bad idx"};if(!(ST.cand||"").trim())return{error:"The candidate name is not set in Setup, so the email cannot say who it is from."};if(!/^\S+@\S+\.\S+$/.test(m.e||""))return{error:m.n+" has no email address on record."};if(t.dnc)return{error:m.n+" is marked do-not-contact."};if(isDemo(m))return{error:"Demo members cannot be emailed."};if(MAIL_DAY-mailSentToday()<=0)return{error:"Today's email limit is used up."};
    const sub=String(subject||"").trim().slice(0,150)||("A quick note from "+cand()),b=String(body||"").trim().slice(0,3000)||mailBody(idx);UI.mailOne={i:idx,sub,body:b};chatUpd();return{needsConfirmation:true,to:m.n,note:"The draft is now shown to the person with a Send button. You cannot send it yourself. Tell them to read it and tap Send, or Cancel."}}},
@@ -511,7 +511,7 @@ function tools(){return[
   async execute({promises}){ST={...ST,facts:String(promises).slice(0,2000)};Store.saveSettings(ST).catch(wErr);return{ok:true}}},
  {name:"set_candidate_name",description:"Set the candidate name used in messages.",inputSchema:{type:"object",properties:{name:{type:"string"}},required:["name"]},
   async execute({name}){ST={...ST,cand:String(name).slice(0,60)};Store.saveSettings(ST).catch(wErr);return{ok:true}}}]}
-const SYS=()=>`WHO YOU ARE
+let SYS=()=>`WHO YOU ARE
 You are ${bot()}, the campaign office assistant for ${ST.cand?ST.cand:"a candidate"} in a club election (about ${M.length} members, voting on 16 December 2026). You are an AI assistant inside the campaign desk app. You are NOT ChatGPT, GPT-4, OpenAI, Claude, Gemini or any other named product or company, and you must never say or hint that you are. If asked who you are, say you are ${bot()}, the campaign office assistant. If asked which AI model or company is behind you, say you are an AI model run through the campaign desk and you do not know which exact model it is. The person talking to you is the candidate or a helper.
 
 WHAT IS TRUE RIGHT NOW (the app computed this a moment ago; it is the only source for the date, the time and every campaign number)
@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1145";
+const BUILD="20261203-1209";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1145")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1209")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1009,7 +1009,7 @@ button.prow:active{background:var(--c2)}.prow .pm{flex:1;min-width:0}.prow .pm b
 <script>
 (function(){
 const wide=()=>matchMedia("(min-width:1000px)").matches;
-const VKEY={5:"1",4:"2",3:"3",2:"4",1:"5"},KS={1:5,2:4,3:3,4:2,5:1},QL={5:"Yes",4:"Lean",3:"Und",2:"Lean-",1:"No"};
+const VKEY={5:"1",4:"2",3:"3",2:"4",1:"5"},KS={1:5,2:4,3:3,4:2,5:1},QL={5:"Yes",4:"Likely",3:"Unsure",2:"Unlikely",1:"No"};
 const nv=m=>m.v?[...m.v].filter(x=>x!="N").length:null;
 const tierName=n=>n===null?"":n==3?"all 3":n==2?"2 of 3":n==1?"1 of 3":"none";
 const F0=()=>({vh:"",yr:"",mode:"",called:"",msgd:"",has:"",known:"",sort:"pri"});
@@ -1080,12 +1080,12 @@ window.prow2=function(i){const m=M[i],t=tg(i),n=nv(m);
 window.openRow=function(i){const v=(location.hash||"#today").slice(1);if(wide()&&v!="calls"){UI.pf=UI.pf||"call";UI.pq="";UI.cur=i;UI.csDismissed=false;location.hash="calls";return}openContact(i)};
 /* undo */
 UI.us=UI.us||[];
-function pushUndo(i){UI.us.push({i,prev:TG[i]?{...TG[i]}:{}});if(UI.us.length>30)UI.us.shift()}
+function pushUndo(i){}
 window.undoTag=function(){const u=UI.us.pop();if(!u)return toast("Nothing to undo");TG[u.i]=u.prev;Store.setTag(u.i,u.prev).catch(wErr);const e=document.getElementById("toastu");if(e)e.className="";toast("Undone: "+M[u.i].n.split(" ")[0]);if(UI.csOpen)UI.cur=u.i;render();if(UI.csOpen){csShow();hl()}};
-function toastU(t){let e=document.getElementById("toastu");if(!e){e=document.createElement("div");e.id="toastu";document.body.appendChild(e)}e.innerHTML='<span></span><button onclick="undoTag()">Undo</button>';e.firstChild.textContent=t;e.className="show";clearTimeout(toastU.k);toastU.k=setTimeout(()=>{e.className=""},5000)}
+function toastU(t){let e=document.getElementById("toastu");if(!e){e=document.createElement("div");e.id="toastu";document.body.appendChild(e)}e.innerHTML='<span></span><button onclick="undoTag()">Undo</button><a onclick="location.hash=\'history\'">History</a>';e.firstChild.textContent=t;e.className="show";clearTimeout(toastU.k);toastU.k=setTimeout(()=>{e.className=""},8000)}
 window.qtag=function(i,s){const v=(UI.csList&&UI.csList.length?UI.csList:UI.vis)||[],k=v.indexOf(i),nx=k>=0?v[k+1]:null,adv=wide()&&UI.csOpen&&UI.cur==i&&nx!=null;pushUndo(i);setT(i,{s,sk:0,cd:todayS()});toastU(SL[s]+": "+M[i].n.split(" ")[0]);if(adv){UI.cur=nx;csShow();hl()}};
 /* panel */
-function hl(){document.querySelectorAll(".prow2.cur").forEach(e=>e.classList.remove("cur"));if(!UI.csOpen)return;const e=document.querySelector('.prow2[data-i="'+UI.cur+'"]');if(e){e.classList.add("cur");e.scrollIntoView({block:"nearest"})}}
+window.hl=function(){return hl()};function hl(){document.querySelectorAll(".prow2.cur").forEach(e=>e.classList.remove("cur"));if(!UI.csOpen)return;const e=document.querySelector('.prow2[data-i="'+UI.cur+'"]');if(e){e.classList.add("cur");e.scrollIntoView({block:"nearest"})}}
 window.openContact=function(i){UI.cur=i;UI.csList=(UI.vis||[]).slice();if(!UI.csList.includes(i))UI.csList.unshift(i);UI.csDismissed=false;csShow();hl()};
 window.csShow=function(){let e=document.getElementById("csheet");if(!e){e=document.createElement("div");e.id="csheet";document.body.appendChild(e)}const same=e.dataset.i==String(UI.cur),st=e.scrollTop;e.innerHTML=csHtml();e.dataset.i=UI.cur;e.classList.add("open");UI.csOpen=true;document.body.classList.toggle("cs-open",wide());document.body.style.overflow=wide()?"":"hidden";e.scrollTop=same?st:0};
 window.csClose=function(){const e=document.getElementById("csheet");if(e)e.classList.remove("open");UI.csOpen=false;if(wide())UI.csDismissed=true;document.body.classList.remove("cs-open");document.body.style.overflow="";hl()};
@@ -1100,7 +1100,7 @@ window.csHtml=function(){const i=UI.cur,m=M[i],t=tg(i),d=draft(m,"",UI.lang||0),
  return`<div class="cs-top"><button class="cs-x" onclick="csClose()" aria-label="Close">${svg("back")}</button><span class="mut">${tot>1?pos+" of "+tot.toLocaleString():""}</span><button class="cs-n o" onclick="csPrev()" ${pos>1?"":"disabled"}>Back</button><button class="cs-n o" onclick="csNext(true)">Next</button></div>
  <div class="cs-who">${avc(m.n)}<div><div class="cs-name">${esc(m.n)}</div><div class="mut">${esc(m.a||"")}${m.a?" · ":""}${p.length==10?"":"no phone · "}${lastTouch(t)}${m.id?" · ID "+esc(m.id):""}</div></div></div>
  ${t.s?`<span class="spill big" style="background:${SDOT[t.s]}22;color:${SDOT[t.s]};margin-top:10px">${SL[t.s]}</span>`:""}${t.dnc?'<span class="spill big" style="background:#ef535022;color:#ef5350;margin:10px 0 0 6px">Do not contact</span>':""}${hist}
- <div class="cs-sec">Where do they stand?</div><div class="outs">${[5,4,3,2,1].map(s=>`<button class="out" style="--oc:${SDOT[s]};${t.s==s?"box-shadow:0 0 0 2px "+SDOT[s]+" inset":""}" onclick="csOutcome(${s})"><span class="kb">${VKEY[s]}</span>${SL[s]}</button>`).join("")}<button class="out" style="--oc:#6b7280" onclick="csNoAnswer()"><span class="kb">C</span>No answer</button></div>
+ <div class="cs-sec">Where do they stand? <span class="mut" style="font-weight:400;text-transform:none">Supporter: will vote for you. Leaning: probably. Undecided: not sure. Against: will not.</span></div><div class="outs">${[5,4,3,2,1].map(s=>`<button class="out" style="--oc:${SDOT[s]};${t.s==s?"box-shadow:0 0 0 2px "+SDOT[s]+" inset":""}" onclick="csOutcome(${s})"><span class="kb">${VKEY[s]}</span>${SL[s]}</button>`).join("")}<button class="out" style="--oc:#6b7280" onclick="csNoAnswer()"><span class="kb">C</span>No answer</button></div>
  <div class="mkrow"><button class="${t.cd==td?"on":""}" onclick="csMark('cd')">Called today</button><button class="${t.sd==td?"on":""}" onclick="csMark('sd')">Messaged today</button><button class="${t.v?"on":""}" onclick="csMark('v')">Voted</button><button onclick="csDnc()">Do not contact</button></div>
  <div class="kbhint" style="margin-top:12px"><span class="kb">1</span>-<span class="kb">5</span> stance, then next &nbsp; <span class="kb">C</span> no answer &nbsp; <span class="kb">J</span> next &nbsp; <span class="kb">K</span> back &nbsp; <span class="kb">N</span> note &nbsp; <span class="kb">U</span> undo &nbsp; <span class="kb">/</span> search &nbsp; <span class="kb">Esc</span> close</div>
  <div class="cs-sec">Note</div><textarea id="cs_note" rows="3" style="width:100%" placeholder="Anything worth remembering (N to type, Ctrl+Enter to save)" onchange="csNoteSave()" onkeydown="if(event.key=='Enter'&&(event.ctrlKey||event.metaKey)){this.blur()}">${esc(t.nt||"")}</textarea>
@@ -1164,13 +1164,13 @@ V.today=()=>{if(!M.length)return T0();
  return`<div class="hd-top"><div><div class="mut">${gr}${cand?", "+esc(cand.split(" ")[0]):""}</div><h1>${cand?esc(cand.split(" ")[0])+"'s campaign":"Your campaign"}</h1></div><div class="hd-big">${dv>0?`${dv} <small>${dv==1?"day":"days"} to the vote</small>`:`<small>Voting is open</small>`}</div></div>
  ${alerts.length?`<div class="al-top">${alerts.join("")}</div>`:""}
  <div class="hd-kpis" style="margin-bottom:14px">${k(sup,"With you","sup")}${k(c[3],"Undecided","und")}${k(opp,"Against","opp")}${k(o.unm,"Not marked yet","unm")}${k(o.wait,"Replies waiting","rep")}${k(o.ct,"Called today","all",{called:"today"})}${k(o.mt,"Messaged today","all",{msgd:"yes"})}</div>
+ ${tag?`<div class="hd-bar" style="margin:-6px 0 14px;height:12px" title="Of the ${L(tag)} members you have marked">${bar}</div>`:""}
  <div class="hd-grid"><div class="hd-col">
   <div class="hd-card"><h3>Supporters found <a href="#setup">Change target</a></h3><div class="hd-big">${L(P.f)} <small>of ${P.need?L(P.need):"?"} needed</small></div><div class="hd-bar"><i style="width:${pr}%;background:var(--g)"></i></div><div class="mut" style="font-size:13px">${P.need?(left?L(left)+" more to find. ":"You have enough supporters. Now get them to vote. "):""}To win you need ${L(+ST.target||0)} votes. At ${+ST.turnout||0}% turnout that means ${L(P.need)} supporters${ST.tconf?"":" (the 1,800 is a default, not confirmed)"}. Today: call ${L(P.cT)} of ${L(P.u)} undecided, message ${L(P.mT)} of ${L(P.reach)} not yet messaged.</div></div>
   <div class="hd-card"><h3>Call next <a href="javascript:goSt('call')">See everyone (${L(M.length)})</a></h3>${rowsOf(top)||`<div class="mut">No one to call yet. Tag a few people as supporters first.</div>`}<div class="mut" style="font-size:12px;margin-top:6px">Ordered by who is undecided, who has voted in past elections and how long since the last call.</div></div>
   ${fu.length?`<div class="hd-card"><h3>Follow-ups due <a href="javascript:goSt('fu')">All ${L(fu.length)}</a></h3>${rowsOf(fu.slice(0,5))}<div class="mut" style="font-size:12px;margin-top:6px">Undecided or leaning, not called for a week or more.</div></div>`:""}
  </div><div class="hd-col">
   ${alerts.length?`<div class="hd-card al-side"><h3>Needs attention</h3>${alerts.join("")}</div>`:""}
-  <div class="hd-card"><h3>Where people stand <span class="mut" style="font-weight:400">${L(tag)} marked of ${L(M.length)}</span></h3>${tag?`<div class="hd-bar">${bar}</div><div class="hd-leg">${[5,4,3,2,1].map(s=>`<div><i style="background:${SDOT[s]}"></i>${SL[s]}<em><b>${L(c[s])}</b> ${tag?Math.round(100*c[s]/tag):0}%</em></div>`).join("")}<div><i style="background:#6b7280"></i>Not marked yet<em><b>${L(o.unm)}</b></em></div></div>`:`<div class="mut">No one is marked yet. Open People and tag with one click.</div>`}</div>
   ${ins}
  </div></div>`};
 /* Numbers: no issue tags, honest labels */
@@ -1180,6 +1180,116 @@ const S0=V.setup;V.setup=function(){let h=String(S0.call(V));const note=ST.tconf
  return h.replace('<label>Votes needed <input id="s_t"','<label>Votes needed to win (your target) <input id="s_t"').replace('<button onclick="saveSet()">Save settings</button>',`<p class="mut" style="margin:8px 0">${note}</p><label style="display:block;margin:0 0 10px"><input type="checkbox" id="s_tc" ${ST.tconf?"checked":""} style="width:auto;margin-right:8px">This target is confirmed</label><button onclick="saveSet()">Save settings</button>`)};
 const SS0=saveSet;saveSet=async function(){const old=+ST.target||0,cb=document.getElementById("s_tc"),nt=+((document.getElementById("s_t")||{}).value)||0;await SS0();ST={...ST,tconf:(cb&&cb.checked)||nt!==old||ST.tconf?1:0};try{await Store.saveSettings(ST)}catch(e){wErr(e)}render()};
 setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},50);
+})();
+</script>
+<style>
+body:has(#csheet.open) .prow2 .qk{display:none}
+.hd-start{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.hd-start .bigstart{font-size:17px;padding:12px 22px;min-height:48px;font-weight:700}.hd-start .bigstart small{font-weight:400;opacity:.85;margin-left:8px}
+.hist .hr{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #ffffff14}.hist .hr .w{flex:1}.hist .hr small{display:block;opacity:.7}.hist .hr.dn{opacity:.5}
+#toastu a{color:#9cc2ff;margin-left:6px;font-size:13px;font-weight:500;text-decoration:underline;cursor:pointer;padding-right:10px}
+.openl{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px 34px}.openl button{font-size:13px;min-height:30px;padding:4px 10px}
+</style>
+<script>
+(function(){
+/* ---------- persistent undo log ---------- */
+const KEY="tars_ulog";let LOG=[];try{LOG=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){LOG=[]}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(LOG.slice(-60)))}catch(e){}};
+const push=e=>{e.t=Date.now();LOG.push(e);if(LOG.length>60)LOG.shift();keep()};
+const same=(a,b)=>JSON.stringify(a)==JSON.stringify(b);
+function lab(p,prev){const k=Object.keys(p||{}).filter(x=>!["ai","sk"].includes(x));if("s" in p&&p.s!==prev.s)return "marked "+(SL[p.s]||"cleared");if("dnc" in p)return p.dnc?"marked do not contact":"allowed contact again";if("v" in p)return p.v?"marked voted":"voted mark removed";if("nt" in p)return "note changed";if("cd" in p)return p.cd?"marked called":"called mark removed";if("sd" in p)return p.sd?"marked messaged":"messaged mark removed";if("ed" in p)return "marked emailed";return "changed "+(k[0]||"details")}
+const ST1=setT;setT=function(i,patch){try{const prev={...tg(i)};if(M[i]&&!same({...prev,...patch},prev))push({k:"t",i,id:M[i].id,prev,w:lab(patch,prev)})}catch(e){}ST1(i,patch)};
+const AS1=actSet;actSet=function(i,patch,txt){try{const prev={...tg(i)};if(M[i]&&!same({...prev,...patch},prev))push({k:"t",i,id:M[i].id,prev,w:String(txt||"changed").replace(/^[^:]*:\s*/,"")})}catch(e){}return AS1(i,patch,txt)};
+window.logM=function(i,pm,txt){push({k:"m",i,id:pm.id,pm,w:"details corrected"})};
+function bulk(name,label){const f=window[name];if(typeof f!="function")return;window[name]=function(){const sn=TG.slice();const r=f.apply(this,arguments);try{const L=[];for(let i=0;i<Math.max(TG.length,sn.length);i++){if(TG[i]!==sn[i]&&!same(TG[i]||{},sn[i]||{}))L.push([i,sn[i]?{...sn[i]}:{}])}if(L.length)push({k:"g",list:L,w:label+" ("+L.length+" members)"})}catch(e){}return r}}
+bulk("applyVoted","marked as voted");bulk("pasteApply","pasted notes saved");
+function ok(e){return e.k=="g"||(M[e.i]&&M[e.i].id===e.id)}
+async function apply(e){if(e.done)return false;if(!ok(e)){toast("The member list changed since then, so this cannot be undone safely.");return false}
+ if(e.k=="t"){TG[e.i]=e.prev;try{await Store.setTag(e.i,e.prev)}catch(x){wErr(x)}}
+ else if(e.k=="m"){M[e.i]=e.pm;try{await Store.saveMember(e.i)}catch(x){wErr(x)}}
+ else if(e.k=="g"){for(const [i,p] of e.list){TG[i]=p;try{Store.setTag(i,p).catch(wErr)}catch(x){}}}
+ e.done=1;keep();return true}
+window.undoTag=async function(){let e=null;for(let k=LOG.length-1;k>=0;k--)if(!LOG[k].done){e=LOG[k];break}
+ if(!e)return toast("Nothing to undo");const t=document.getElementById("toastu");if(t)t.className="";
+ if(await apply(e)){toast("Undone: "+(e.k=="g"?e.w:(M[e.i].n.split(" ")[0]+" "+e.w)));if(e.k=="t"&&UI.csOpen)UI.cur=e.i;render();if(UI.csOpen&&e.k=="t"){csShow();window.hl&&hl()}}};
+window.undoLog=async function(k){const e=LOG[k];if(!e)return;if(await apply(e)){toast("Undone");render()}};
+window.histMore=function(){UI.hmore=!UI.hmore;render()};
+function ago(t){const d=new Date(t),n=new Date();const hm=d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"});const day=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})==n.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return day?"Today "+hm:d.toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"})+" "+hm}
+V.history=()=>{const n=UI.hmore?60:10,L=LOG.map((e,k)=>[e,k]).reverse().slice(0,n);
+ return`<h1>Undo history</h1><p class="s">Every change you make is listed here, newest first. Press Undo to put one back. The last ${LOG.length>10?"60":"few"} changes are kept on this computer. Emails already sent cannot be taken back.</p>
+ <div class="card hist">${L.length?L.map(([e,k])=>`<div class="hr ${e.done?"dn":""}"><div class="w"><b>${esc(e.k=="g"?e.w:((M[e.i]||{}).n||"Member")+": "+e.w)}</b><small>${ago(e.t)}${e.done?" · undone":""}</small></div>${e.done?"":`<button class="o" onclick="undoLog(${k})">Undo</button>`}</div>`).join(""):`<div class="mut" style="padding:14px">Nothing yet. Changes you make will appear here.</div>`}</div>
+ ${LOG.length>10?`<p><button class="o" onclick="histMore()">${UI.hmore?"Show fewer":"Show more"}</button></p>`:""}`};
+TABS.splice(0,TABS.length,["today","Home"],["calls","People"],["send","WhatsApp"],["mail","Email"],["votes","Voting day"],["numbers","Numbers"],["history","Undo history"],["setup","Setup"],["help","Help"]);
+const SN0=V.send;V.send=function(){return String(SN0.apply(this,arguments)).replace("<h1>Messages</h1>","<h1>WhatsApp</h1>")};
+try{IC.history='<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'}catch(e){}
+/* ---------- Home: obvious start buttons ---------- */
+const LEG=`<details class="card" style="margin-top:12px"><summary><b>What do these words mean?</b></summary><p class="mut" style="line-height:1.6"><b>Supporter</b> = told you they will vote for you. <b>Leaning for</b> = probably will. <b>Undecided</b> = not sure yet. <b>Leaning against</b> = probably will not. <b>Against</b> = will not. <b>With you</b> = supporters plus leaning for. <b>Not marked yet</b> = you have not recorded where they stand. <b>Called</b> = you spoke to them or tried to by phone. <b>Messaged</b> = you sent them a WhatsApp from this app. <b>Voted</b> = you marked that they have voted (only on voting day). <b>Voted in 2022, 2024, 2025</b> = past club elections, from the lists we were given.</p></details>`;
+const T1=V.today;V.today=function(){let h=String(T1.apply(this,arguments));
+ const P=dayPlan(),dv=daysToVote(),f=P.f||0,need=P.need||0,left=Math.max(0,need-f),pr=need?f/need:0,td=todayS();let rep=0;M.forEach((m,i)=>{const t=tg(i);if(t.sd&&!t.s&&!t.sk)rep++});
+ const col=!M.length?"#6b7280":pr>=1?"#22a06b":pr>=.5?"#e0a526":"#e5484d";
+ const head=!need?"Set your target in Setup so I can show how far you are.":left?`You have ${f.toLocaleString()} ${f==1?'supporter':'supporters'} and need about ${need.toLocaleString()}: ${left.toLocaleString()} more to find.`:`You have enough supporters (${f.toLocaleString()} of ${need.toLocaleString()}). Now make sure they vote.`;
+ const next=rep?`Next: record ${rep} ${rep==1?'reply':'replies'} waiting.`:(P.cT?`Next: call ${P.cT.toLocaleString()} undecided ${P.cT==1?'member':'members'} today.`:`Next: mark people you know, then call them.`);
+ const ban=`<div class="hd-card" style="border-left:6px solid ${col};margin-bottom:12px"><div style="font-size:20px;font-weight:700">${head}</div><div style="font-size:16px;margin:4px 0 8px">${next}${dv>0?" "+dv+(dv==1?" day":" days")+" to the vote.":" Voting is open."}${ST.tconf?"":" <span class='mut'>(The target is an unconfirmed default.)</span>"}</div><div class="hd-bar"><i style="width:${Math.min(100,Math.round(pr*100))}%;background:${col}"></i></div></div>`;
+ return h.replace('<div class="hd-kpis"',ban+'<div class="hd-start"><button class="bigstart" onclick="goSt(\'call\')">Start calling<small>who to call next</small></button><button class="o" onclick="goSt(\'unm\')">Mark people who are new</button><button class="o" onclick="location.hash=\'send\'">Send messages</button></div><div class="hd-kpis"')+LEG};
+const C1=V.calls;V.calls=function(){return String(C1.apply(this,arguments))+LEG};
+/* ---------- TARS: general member query ---------- */
+const STN={supporter:m=>m==5,leaning_for:m=>m==4,undecided:m=>m==3,leaning_against:m=>m==2,against:m=>m==1,with_us:m=>m>=4};
+function qtest(a){const td=todayS();const Y=[2022,2024,2025],ix=y=>Y.indexOf(+y),ar=String(a.area||"").toLowerCase().trim();
+ return(m,i)=>{const t=tg(i);
+  if(ar&&!(m.a||"").toLowerCase().includes(ar))return false;
+  if(a.stance){if(a.stance=="unmarked"){if(t.s||t.sk||t.dnc)return false}else if(a.stance!="any"){const f=STN[a.stance];if(!f||!t.s||!f(t.s))return false}}
+  if(a.called=="never"&&t.cd)return false;if(a.called=="today"&&t.cd!=td)return false;if(a.called=="last_7_days"&&!(t.cd&&daysBetween(t.cd,td)<=7))return false;if(a.called=="not_in_7_days"&&t.cd&&daysBetween(t.cd,td)<7)return false;
+  if(a.messaged=="yes"&&!t.sd)return false;if(a.messaged=="no"&&t.sd)return false;if(a.messaged=="today"&&t.sd!=td)return false;
+  if(a.voted=="yes"&&!t.v)return false;if(a.voted=="no"&&t.v)return false;
+  if(a.do_not_contact===true&&!t.dnc)return false;if(a.do_not_contact===false&&t.dnc)return false;
+  const ph=last10(m.p).length==10;if(a.contact=="has_phone"&&!ph)return false;if(a.contact=="no_phone"&&ph)return false;if(a.contact=="has_email"&&!/^\S+@\S+\.\S+$/.test(m.e||""))return false;
+  if(a.times!=null||(a.years&&a.years.length)||(a.not_years&&a.not_years.length)||a.mode){const v=m.v;if(!v)return false;const c=[...v].filter(x=>x!="N").length;if(a.times!=null&&c!==+a.times)return false;for(const y of a.years||[]){if(ix(y)<0||v[ix(y)]=="N")return false}for(const y of a.not_years||[]){if(ix(y)<0||v[ix(y)]!="N")return false}const o=[...v].filter(x=>x=="O").length,p=[...v].filter(x=>x=="P").length;if(a.mode=="online_only"&&!(o>0&&p==0))return false;if(a.mode=="physical_only"&&!(p>0&&o==0))return false;if(a.mode=="switched"&&!(o>0&&p>0))return false}
+  return true}}
+const QT={name:"query_members",description:"Count and list members by ANY combination of: stance (supporter, leaning_for, undecided, leaning_against, against, unmarked, with_us = supporters plus leaning, any), area, called (never, today, last_7_days, not_in_7_days), messaged (yes, no, today), voted (marked as voted yes/no), contact (has_phone, no_phone, has_email), do_not_contact, and past voting in 2022/2024/2025 (times, years, not_years, mode). Use this for every count or list question, for example 'how many regular voters have I not called', 'supporters in Baner', 'who did I call today'. Returns the exact count and up to 8 sample members; set show_list true to open the full list on the People screen. Never say you cannot count when this tool can.",
+ inputSchema:{type:"object",properties:{stance:{type:"string",enum:["supporter","leaning_for","undecided","leaning_against","against","unmarked","with_us","any"]},area:{type:"string"},called:{type:"string",enum:["never","today","last_7_days","not_in_7_days"]},messaged:{type:"string",enum:["yes","no","today"]},voted:{type:"string",enum:["yes","no"]},contact:{type:"string",enum:["has_phone","no_phone","has_email"]},do_not_contact:{type:"boolean"},times:{type:"integer",description:"voted in exactly this many of the 3 past elections"},years:{type:"array",items:{type:"integer",enum:[2022,2024,2025]}},not_years:{type:"array",items:{type:"integer",enum:[2022,2024,2025]}},mode:{type:"string",enum:["online_only","physical_only","switched"]},show_list:{type:"boolean"}}},
+ async execute(a){if((a.times!=null||a.years||a.not_years||a.mode)&&!M.some(m=>m.v))return{error:"Past voting data is not loaded."};const f=qtest(a||{}),L=[];M.forEach((m,i)=>{if(f(m,i))L.push(i)});
+  const d=Object.entries(a||{}).filter(([k,v])=>k!="show_list"&&v!=null&&v!==""&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>k.replace(/_/g," ")+" "+(Array.isArray(v)?v.join("/"):v)).join(", ")||"all members";
+  if(a.show_list&&L.length){UI.pf="vh";UI.pcount=40;UI.vhl=d.slice(0,40);UI.vht=(m,i)=>f(m,i);UI.goto="calls"}
+  return{matching:L.length,ofMembers:M.length,filter:d,sample:L.slice(0,8).map(fm),note:"Exact count computed from the app's data just now."+(a.show_list?" The list is opened on the People screen.":" Offer to open the list on screen if they want names.")}}};
+const TL0=tools;tools=function(){return[...TL0(),QT]};
+const SY0=SYS;SYS=function(){return SY0()+"\nFor ANY question about how many members, or which members, match a condition (stance, area, called, messaged, voted, phone, email, past voting) call query_members and give the exact count it returns. Never say you do not know when a tool can answer. If the person asks what to do or who to call, answer with specific names from top_calls or query_members, not general advice. Keep answers short."+(UI._eng?"\nThe latest message is in English: reply in English only, never Marathi or Hindi.":"")};
+/* ---------- TARS: instant local answers for the common questions ---------- */
+const ENG=/\b(the|who|what|how|many|show|list|call|are|is|did|have|has|my|me|to|of|in|not|yet|and|any|all|today|members?|voted?|undecided|supporters?|should|do|we|us)\b/gi;
+const isEng=t=>!/[ऀ-ॿ]/.test(t)&&new Set((t.match(ENG)||[]).map(x=>x.toLowerCase())).size>=2;
+const L2=n=>n.toLocaleString();
+function sayLocal(t,txt,open){UI.chat=UI.chat||[];UI.chat.push({role:"user",content:t});UI.chat.push({role:"assistant",content:txt,open:open||[]});setCin("");saveChat();chatUpd()}
+function localAnswer(q){const s=q.toLowerCase().replace(/[?.!]/g,"").trim(),td=todayS();
+ if(/^(who (should|do) (i|we) call( now| next| today| first)?|who to call( now| next| today)?|what first|who next)$/.test(s)){const top=callRank("").slice(0,5);let extra=[];
+   if(top.length<5){M.forEach((m,i)=>{const t=tg(i);if(extra.length<5-top.length&&!t.s&&!t.sk&&!t.dnc&&m.v&&[...m.v].filter(x=>x!="N").length>=2&&last10(m.p).length==10)extra.push(i)})}
+   if(!top.length&&!extra.length)return["No one is marked as supporter, leaning or undecided yet, so there is no call list. Open People and mark a few people first.",[]];
+   const nm=i=>M[i].n+(M[i].a?" ("+M[i].a+")":"")+" - "+(SL[tg(i).s]||"not marked");
+   return[(top.length?"Call these first: "+top.map(nm).join("; ")+". ":"")+(extra.length?"Not marked yet but voted in 2 or 3 past elections: "+extra.map(nm).join("; ")+". ":"")+"Tap a name to open them.",[...top,...extra]]}
+ if(/^(how are we doing|how are we|where do we stand|status|summary|summarise today|summarize today)$/.test(s)){const c={5:0,4:0,3:0,2:0,1:0};let unm=0,ct=0,mt=0,vt=0;M.forEach((m,i)=>{const t=tg(i);if(t.s)c[t.s]++;else if(!t.sk&&!t.dnc)unm++;if(t.cd==td)ct++;if(t.sd==td)mt++;if(t.v)vt++});const P=dayPlan(),dv=daysToVote();
+   return[`${M.length?L2(M.length):0} members. With you ${L2(c[5]+c[4])} (${L2(c[5])} supporters, ${L2(c[4])} leaning), undecided ${L2(c[3])}, against ${L2(c[2]+c[1])}, not marked yet ${L2(unm)}. Today: ${ct} called, ${mt} messaged. ${dv>0?dv+" days to the vote.":"Voting is open."} Target ${L2(+ST.target||0)} votes${ST.tconf?"":" (unconfirmed default)"}, which needs about ${L2(P.need||0)} supporters; you have ${L2(P.f)}.${vt?" "+L2(vt)+" already voted.":""}`,[]]}
+ if(/^(what should i do( today| now)?|what do i do( today| now)?|what next|what now)$/.test(s)){const L=tTop();return["Today: "+L.map((x,i)=>(i+1)+". "+x).join(" ")+" Tap Start calling on Home to begin.",[]]}
+ if(/^how many days( are)? left|days to (go|vote)|when is the vote$/.test(s)){const dv=daysToVote();return[dv>0?dv+" days to the vote.":"Voting is open now.",[]]}
+ return null}
+const CS1=chatSend;chatSend=async function(){const t=(UI.cin||"").trim();UI._eng=isEng(t)?1:0;
+ if(t&&!UI.cbusy&&!UI.demo&&M.length){const r=localAnswer(t);if(r){sayLocal(t,r[0],r[1]);return}}
+ return CS1()};
+
+/* ---------- TARS: remove marks / undo recent, one-tap confirm ---------- */
+const UT={name:"undo_recent",description:"Take back the person's most recent changes (marks, notes, called, voted, corrections). Use when they say undo that, remove the marks I just made, clear the people I just tagged. n = how many recent changes (default 1, max 10). This does NOT change anything yet: the person sees exactly what will be undone and taps one button.",inputSchema:{type:"object",properties:{n:{type:"integer"}}},
+ async execute({n}){n=Math.min(Math.max(parseInt(n)||1,1),10);const L=[];for(let k=LOG.length-1;k>=0&&L.length<n;k--)if(!LOG[k].done)L.push(k);if(!L.length)return{nothingToUndo:true};
+  const d=L.map(k=>{const e=LOG[k];return e.k=="g"?e.w:((M[e.i]||{}).n||"Member")+": "+e.w});UI.undoAsk={ks:L,d};chatUpd();return{needsConfirmation:true,willUndo:d,note:"A button 'Undo these' is now shown to the person. You cannot do it yourself. Tell them exactly what will be undone and to press it."}}};
+const CM={name:"clear_member_marks",description:"Clear what the app recorded for ONE member: their stance (what is stance), their note (what is note) or everything about calls, messages, voted and stance (what is all). Only after find_members returned exactly one match and the person clearly asked. Needs one tap to confirm. Never touches the member's name, phone or voting history.",inputSchema:{type:"object",properties:{idx:{type:"integer"},what:{type:"string",enum:["stance","note","all"]}},required:["idx","what"]},
+ async execute({idx,what}){const m=M[idx];if(!m)return{error:"bad idx"};const t=tg(idx);if(!(t.s||t.nt||t.cd||t.sd||t.v))return{nothingToClear:true,name:m.n};
+  UI.undoAsk={clr:{idx,what},d:[m.n+": clear "+(what=="all"?"stance, note, called, messaged and voted marks":what)]};chatUpd();return{needsConfirmation:true,willClear:UI.undoAsk.d[0],note:"A button is now shown. Tell the person what will be cleared and to press it."}}};
+const TL1=tools;tools=function(){return[...TL1(),UT,CM]};
+const SY1=SYS;SYS=function(){return SY1()+"\nTo remove marks the person just made, or undo a mistake, call undo_recent (a confirm button appears). To clear one named person's mark, find_members then clear_member_marks. Never say you cannot undo."};
+window.undoAskGo=async function(){const a=UI.undoAsk;if(!a)return;UI.undoAsk=null;let n=0;
+ if(a.ks){for(const k of a.ks){if(await apply(LOG[k]))n++}}
+ else if(a.clr){const i=a.clr.idx,w=a.clr.what;setT(i,w=="stance"?{s:0,sk:0}:w=="note"?{nt:""}:{s:0,sk:0,nt:"",cd:"",sd:"",v:0});n=1}
+ UI.chat.push({role:"assistant",content:"Done. "+n+(n==1?" change":" changes")+" undone. They are listed in Undo history if you change your mind."});saveChat();chatUpd();render()};
+window.undoAskNo=function(){UI.undoAsk=null;chatUpd()};
+const CH1=chatHtml;chatHtml=function(){const a=UI.undoAsk;return CH1()+(a?`<div class="aiw"><div class="av"></div><div class="bub ai"><b>Ready to undo:</b><br>${a.d.map(esc).join("<br>")}<div style="margin-top:8px"><button onclick="undoAskGo()">Undo these</button> <button class="o" onclick="undoAskNo()">Cancel</button></div></div></div>`:"")};
+/* quick buttons under the chat now answer instantly */
+try{const q=document.getElementById("qchips");if(q)q.innerHTML=["Who should I call?","How are we doing?","What should I do today?"].map(x=>`<button class="o" style="flex:none;min-height:30px;font-size:13px;padding:4px 10px" onclick="setCin(this.textContent);chatSend()">${x}</button>`).join("")+`<button class="o" style="flex:none;min-height:30px;font-size:13px;padding:4px 10px" onclick="setCin('How many regular voters are not marked yet?');chatSend()">Regular voters not marked</button><button class="o" style="flex:none;min-height:30px;font-size:13px;padding:4px 10px" onclick="location.hash='history';closeSheet()">Undo history</button>`}catch(e){}
+setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},80);
 })();
 </script>
 </body></html>
