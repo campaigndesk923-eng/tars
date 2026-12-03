@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1538";
+const BUILD="20261203-1728";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1538")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1728")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1197,6 +1197,7 @@ setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},50);
 })();
 </script>
 <style>
+@media(max-width:700px){.hd-grid,.hd-col{min-width:0;max-width:100%}.hd-card{min-width:0;max-width:100%;box-sizing:border-box}.hd-card .hd-big{font-size:26px;overflow-wrap:anywhere}.hd-card .hd-big small{display:block}}
 .fgrid{align-items:start}.fg{border-left:3px solid #ffffff18;padding-left:10px;display:grid;gap:6px;align-content:start}.fg h4{margin:0 0 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 body:has(#csheet.open) .prow2 .qk{display:none}
 .hd-start{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.hd-start .bigstart{font-size:17px;padding:12px 22px;min-height:48px;font-weight:700}.hd-start .bigstart small{font-weight:400;opacity:.85;margin-left:8px}
@@ -1412,6 +1413,38 @@ const SU4=V.setup;V.setup=function(){return String(SU4.apply(this,arguments)).re
 const HM2=V.today;V.today=function(){const h=String(HM2.apply(this,arguments));if(M.length)return h;return h+`<div class="card" style="margin-top:12px"><b>Restoring from a backup?</b><p class="mut">If the list was deleted by mistake, choose the tars-full-backup file here. It brings back the members, voting history, marks and settings.</p><label class="o" style="cursor:pointer;display:inline-block;padding:8px 12px;border:1px solid #ffffff30;border-radius:8px">Restore from a backup file<input type="file" accept=".json,application/json" style="display:none" onchange="restorePick(this)"></label></div>`};
 /* quick buttons under the chat now answer instantly */
 try{const q=document.getElementById("qchips");if(q)q.innerHTML=["Who should I call?","How are we doing?","What should I do today?"].map(x=>`<button class="o" style="flex:none;min-height:30px;font-size:13px;padding:4px 10px" onclick="setCin(this.textContent);chatSend()">${x}</button>`).join("")+`<button class="o" style="flex:none;min-height:30px;font-size:13px;padding:4px 10px" onclick="setCin('How many regular voters are not marked yet?');chatSend()">Regular voters not marked</button><button class="o" style="flex:none;min-height:30px;font-size:13px;padding:4px 10px" onclick="location.hash='history';closeSheet()">Undo history</button>`}catch(e){}
+/* ---------- Where to focus ---------- */
+const FA=[];
+function focusData(){const td=todayS(),g={rep:0,und:0,fu:0,unm2:0,sup:0,unm1:0,nv:0},ar={};let tag=0;
+ M.forEach((m,i)=>{const t=tg(i);if(t.dnc)return;const n=m.v?[...m.v].filter(x=>x!="N").length:0,ph=last10(m.p).length==10,reg=n>=2;
+  if(t.s)tag++;
+  if(t.sd&&!t.s&&!t.sk)g.rep++;
+  if(t.s==3&&reg)g.und++;
+  if((t.s==3||t.s==4)&&(!t.cd||daysBetween(t.cd,td)>=7))g.fu++;
+  if(!t.s&&!t.sk&&reg)g.unm2++;
+  if(!t.s&&!t.sk&&n==1)g.unm1++;
+  if(t.s>=4&&!t.sd&&ph)g.sup++;
+  if(t.s>=4&&!t.v)g.nv++;
+  const a=m.a||"";if(a){const o=ar[a]||(ar[a]={a,tot:0,mk:0,reg:0});o.tot++;if(t.s)o.mk++;if(!t.s&&!t.sk&&reg)o.reg++}});
+ return{g,tag,ar:Object.values(ar).filter(o=>o.reg>0).sort((x,y)=>y.reg-x.reg).slice(0,5)}}
+window.focusArea=k=>{const o=FA[k];if(!o)return;goSt("unm",{vh:"2+"});UI.area=o.a;render()};
+function focusCard(){if(!M.length)return"";const d=focusData(),g=d.g,L=x=>x.toLocaleString(),dv=daysToVote();FA.length=0;
+ const rows=[
+  [g.rep,"Record replies that are waiting","They answered your message and are not marked yet. Takes one tap each.","rep",{}],
+  [g.und,"Undecided people who vote regularly","Voted in 2 or 3 past elections and are still unsure. Highest chance of a swing.","und",{vh:"2+"}],
+  [g.fu,"Follow-ups due","Undecided or leaning for you, not called for a week or more.","fu",{}],
+  [g.unm2,"Regular voters you have not marked","Voted in 2 or 3 past elections. Call them to find out where they stand.","unm",{vh:"2+"}],
+  [g.sup,"Supporters not messaged yet","Send them a WhatsApp so they stay with you.","sup",{msgd:"no"}],
+  [g.unm1,"Voted once, not marked","Lower chance they turn out. Do these after the groups above.","unm",{vh:"1"}]
+ ].filter(r=>r[0]>0);
+ if(dv<=3&&g.nv)rows.unshift([g.nv,"Supporters who have not voted yet","Voting is close. Remind them today.","votes",null]);
+ const lead=d.tag?`Based on the ${L(d.tag)} people you have marked. Work from the top.`:`Nothing is marked yet, so this is a starting plan from past voting. Begin with number 1.`;
+ const list=rows.map((r,k)=>`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 0;border-top:1px solid #ffffff14"><b style="font-size:20px;min-width:30px;opacity:.6">${k+1}</b><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${L(r[0])}</b> ${r[1]}<div class="mut" style="font-size:13px">${r[2]}</div></div><button class="o" style="flex:none" onclick="${r[4]===null?"location.hash='votes'":`goSt('${r[3]}',${JSON.stringify(r[4]).replace(/"/g,"&quot;")})`}">Open list</button></div>`).join("");
+ const ars=d.ar.map(o=>{FA.push(o);const k=FA.length-1,pc=Math.round(100*o.mk/o.tot);return`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:7px 0;border-top:1px solid #ffffff14"><div style="flex:1"><b>${esc(o.a)}</b> <span class="mut">${L(o.reg)} regular voters not marked. ${pc}% of ${L(o.tot)} marked.</span></div><button class="o" style="flex:none" onclick="focusArea(${k})">Open list</button></div>`}).join("");
+ if(!rows.length&&!ars)return"";
+ return`<div class="hd-card" style="margin-bottom:14px;border-left:6px solid #3b82f6"><h3>Where to focus <span class="mut" style="font-weight:400">biggest wins first</span></h3><div class="mut" style="margin-bottom:4px">${lead}</div>${list||'<div class="mut">Nothing pending. Keep calling the undecided.</div>'}${ars?`<h3 style="margin-top:14px;font-size:15px">Areas to work next</h3><div class="mut" style="font-size:13px">Areas with the most regular voters you have not marked.</div>${ars}`:""}</div>`}
+const FC1=V.today;V.today=function(){const h=String(FC1.apply(this,arguments));if(!M.length)return h;return h.replace('<div class="hd-grid">',focusCard()+'<div class="hd-grid">')};
+const FC2=V.numbers;V.numbers=function(){const h=String(FC2.apply(this,arguments));return h.replace(/^(<h1>Numbers<\/h1>|<div[^>]*>[\s\S]*?<\/div><h1>Numbers<\/h1>)/,m=>m+focusCard())};
 setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},80);
 })();
 </script>
