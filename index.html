@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1135";
+const BUILD="20261203-1139";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1135")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1139")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -992,6 +992,7 @@ button.prow:active{background:var(--c2)}.prow .pm{flex:1;min-width:0}.prow .pm b
 .hd-ins{display:grid;gap:9px;font-size:13.5px}.hd-ins p{margin:0;line-height:1.45}.hd-ins button{min-height:28px;font-size:12.5px;padding:0 10px;margin-left:6px;background:#20242d;border:1px solid #333946;color:#8fb0ff}
 .hd-big{font-size:34px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}.hd-big small{font-size:14px;color:var(--m);font-weight:400}
 @media(min-width:1000px){
+ main[data-v="setup"],main[data-v="help"],main[data-v="mail"],main[data-v="import"]{max-width:920px}main[data-v="send"],main[data-v="votes"],main[data-v="numbers"]{max-width:1240px}
  main{max-width:none;padding:26px 28px 70px}
  body.cs-open main{padding-right:524px}
  #csheet{left:auto!important;right:0;top:0;bottom:0;width:496px!important;transform:none!important;border-left:1px solid var(--b);border-right:0!important;box-shadow:-24px 0 50px -30px rgba(0,0,0,.8);z-index:40;padding:22px 22px 30px}
@@ -1124,7 +1125,7 @@ addEventListener("keydown",e=>{const a=document.activeElement,typing=!!a&&(/^(IN
  else if(k=="m"){e.preventDefault();csMark("sd")}
  else if(k=="v"){e.preventDefault();csMark("v")}});
 /* keep the panel in step with every render on the People screen */
-const R0=render;render=function(){R0();try{document.querySelectorAll('body>.card').forEach(e=>{if(/Connect this phone/.test(e.textContent))e.style.display=UI.demo?'none':''});const v=(location.hash||"#today").slice(1),sh=document.getElementById("csheet");
+const R0=render;render=function(){R0();try{{const mm=document.querySelector('main');if(mm)mm.dataset.v=(location.hash||'#today').slice(1)||'today'}document.querySelectorAll('body>.card').forEach(e=>{if(/Connect this phone/.test(e.textContent))e.style.display=UI.demo?'none':''});const v=(location.hash||"#today").slice(1),sh=document.getElementById("csheet");
  if(v=="calls"&&wide()&&UI.vis&&UI.vis.length){const ed=document.activeElement&&sh&&sh.contains(document.activeElement)&&document.activeElement.tagName=="TEXTAREA";
   if(!UI.csOpen&&!UI.csDismissed){UI.cur=UI.vis.includes(UI.cur)?UI.cur:UI.vis[0];UI.csList=UI.vis.slice();if(!UI.csList.includes(UI.cur))UI.csList.unshift(UI.cur);csShow()}
   else if(UI.csOpen&&!ed&&M[UI.cur])csShow();
