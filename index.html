@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261203-1737";
+const BUILD="20261203-1800";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261203-1737")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261203-1800")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1061,7 +1061,7 @@ window.delSaved=k=>{const v=views();v.splice(k,1);saveViews(v);render()};
 window.saveView=()=>{const n=((document.getElementById("svn")||{}).value||"").trim().slice(0,30);if(!n)return;const v=views();v.push({n,st:UI.pf||"call",F:{...UI.F},area:UI.area||""});saveViews(v);UI.svn=false;toast("View saved");render()};
 window.setF=(k,v)=>{UI.F[k]=v;UI.pcount=0;render()};
 window.setSt=k=>{UI.pf=k;UI.pcount=0;UI.vhl="";render()};
-window.goSt=(st,F)=>{UI.pf=st;UI.F={...F0(),...(F||{})};UI.pq="";UI.area="";UI.pcount=0;UI.csDismissed=false;UI.cur=null;location.hash="calls"};
+window.goSt=(st,F)=>{UI.pf=st;UI.F={...F0(),...(F||{})};UI.pq="";UI.area="";UI.pcount=0;UI.csDismissed=false;UI.cur=null;if(location.hash=="#calls")render();else location.hash="calls"};
 const Vcalls0=V.calls;
 V.calls=()=>{if(!M.length)return Vcalls0();
  if(!UI.pf)UI.pf=callRank("").length?"call":"all";
@@ -1201,7 +1201,8 @@ setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},50);
 .fgrid{align-items:start}.fg{border-left:3px solid #ffffff18;padding-left:10px;display:grid;gap:6px;align-content:start}.fg h4{margin:0 0 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 body:has(#csheet.open) .prow2 .qk{display:none}
 .hd-start{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.hd-start .bigstart{font-size:17px;padding:12px 22px;min-height:48px;font-weight:700}.hd-start .bigstart small{font-weight:400;opacity:.85;margin-left:8px}
-.hist .hr{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #ffffff14}.hist .hr .w{flex:1}.hist .hr small{display:block;opacity:.7}.hist .hr.dn{opacity:.5}
+.ulog{display:block!important}.ulog .hr .w{min-width:0;overflow-wrap:anywhere}.ulog .hr button{flex:none}
+.ulog .hr{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #ffffff14}.ulog .hr .w{flex:1}.ulog .hr small{display:block;opacity:.7}.ulog .hr.dn{opacity:.5}
 #toastu a{color:#9cc2ff;margin-left:6px;font-size:13px;font-weight:500;text-decoration:underline;cursor:pointer;padding-right:10px}
 .openl{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px 34px}.openl button{font-size:13px;min-height:30px;padding:4px 10px}
 </style>
@@ -1232,7 +1233,7 @@ window.histMore=function(){UI.hmore=!UI.hmore;render()};
 function ago(t){const d=new Date(t),n=new Date();const hm=d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"});const day=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})==n.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return day?"Today "+hm:d.toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"})+" "+hm}
 V.history=()=>{const n=UI.hmore?60:10,L=LOG.map((e,k)=>[e,k]).reverse().slice(0,n);
  return`<h1>Undo history</h1><p class="s">Every change you make is listed here, newest first. Press Undo to put one back. The last ${LOG.length>10?"60":"few"} changes are kept on this computer. Emails already sent cannot be taken back.</p>
- <div class="card hist">${L.length?L.map(([e,k])=>`<div class="hr ${e.done?"dn":""}"><div class="w"><b>${esc(e.k=="g"?e.w:((M[e.i]||{}).n||"Member")+": "+e.w)}</b><small>${ago(e.t)}${e.done?" · undone":""}</small></div>${e.done?"":`<button class="o" onclick="undoLog(${k})">Undo</button>`}</div>`).join(""):`<div class="mut" style="padding:14px">Nothing yet. Changes you make will appear here.</div>`}</div>
+ <div class="card ulog">${L.length?L.map(([e,k])=>`<div class="hr ${e.done?"dn":""}"><div class="w"><b>${esc(e.k=="g"?e.w:((M[e.i]||{}).n||"Member")+": "+e.w)}</b><small>${ago(e.t)}${e.done?" · undone":""}</small></div>${e.done?"":`<button class="o" onclick="undoLog(${k})">Undo</button>`}</div>`).join(""):`<div class="mut" style="padding:14px">Nothing yet. Changes you make will appear here.</div>`}</div>
  ${LOG.length>10?`<p><button class="o" onclick="histMore()">${UI.hmore?"Show fewer":"Show more"}</button></p>`:""}`};
 TABS.splice(0,TABS.length,["today","Home"],["calls","People"],["send","WhatsApp"],["mail","Email"],["votes","Voting day"],["numbers","Numbers"],["history","Undo history"],["setup","Setup"],["help","Help"]);
 const SN0=V.send;V.send=function(){return String(SN0.apply(this,arguments)).replace("<h1>Messages</h1>","<h1>WhatsApp</h1>")};
