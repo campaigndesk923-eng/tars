@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-1308";
+const BUILD="20261204-1327";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-1308")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-1327")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -715,10 +715,10 @@ const hue=n=>{let h=0;for(const c of String(n||"?"))h=(h*31+c.charCodeAt(0))%360
 const avc=(n,id)=>(window.phAv&&id?window.phAv(n,id,avc0):avc0(n)),avc0=n=>`<span class="av2" style="background:hsl(${hue(n)} 55% 30%);border-color:hsl(${hue(n)} 55% 42%);color:hsl(${hue(n)} 90% 88%)">${esc(ini(n))}</span>`;
 const dmy=d=>{const p=String(d).split("-");return p.length==3?(+p[2])+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p[1]-1]:d};function lastTouch(t){return t.cd?"called "+dmy(t.cd):(t.sd?"messaged "+dmy(t.sd):"not contacted yet")}
 function prow(i){const m=M[i],t=tg(i);return`<button class="prow" onclick="openContact(${i})">${avc(m.n,m.id)}<span class="pm"><b>${esc(m.n)}</b><small>${esc(m.a||"")}${m.a?" · ":""}${lastTouch(t)}${m.h?" · took part in "+m.h+" of 4 past votes":""}${t.dnc?" · do not contact":""}</small></span>${t.s?`<span class="spill" style="background:${SDOT[t.s]}22;color:${SDOT[t.s]}">${SL[t.s]}</span>`:`<span class="spill" style="background:#ffffff12;color:#9aa3b2">New</span>`}</button>`}
-function callRank(area){const td=todayS(),r=[];for(let i=0;i<M.length;i++){const t=tg(i);if(t.s!=3&&t.s!=4&&t.s!=5||t.v||t.dnc)continue;if(area&&M[i].a!=area)continue;const gap=t.cd?daysBetween(t.cd,td):15;r.push([({3:40,4:30,5:10}[t.s])+Math.min(gap,20)+(M[i].h||0)*2+(t.cd==td?-100:0),i])}return r.sort((a,b)=>b[0]-a[0]).map(x=>x[1])}
+function callRank(area){const td=todayS(),r=[];for(let i=0;i<M.length;i++){const t=tg(i);if(t.s!=3&&t.s!=4&&t.s!=5||t.v||t.dnc||t.cr)continue;if(area&&M[i].a!=area)continue;const gap=t.cd?daysBetween(t.cd,td):15;r.push([({3:40,4:30,5:10}[t.s])+Math.min(gap,20)+(M[i].h||0)*2+(t.cd==td?-100:0),i])}return r.sort((a,b)=>b[0]-a[0]).map(x=>x[1])}
 function peopleFilter(f,q,area){let L=[];if(f=="call")L=callRank(area);else{for(let i=0;i<M.length;i++){const t=tg(i);let ok=false;if(f=="all")ok=true;else if(f=="und")ok=t.s==3;else if(f=="sup")ok=t.s>=4;else if(f=="opp")ok=t.s&&t.s<=2;else if(f=="unm")ok=!t.s&&!t.sk&&!t.dnc;else if(f=="rep")ok=t.sd&&!t.s&&!t.sk;else if(f=="dnc")ok=!!t.dnc;else if(f=="vh")ok=!!(UI.vht&&UI.vht(M[i]));if(ok&&(!area||M[i].a==area))L.push(i)}}
  if(q){q=q.toLowerCase();L=L.filter(i=>(M[i].n+" "+(M[i].a||"")+" "+M[i].p).toLowerCase().includes(q))}return L}
-const PF=[["call","To call"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["dnc","Do not contact"],["all","Everyone"]];
+const PF=[["call","To call"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["cr","Can't reach"],["dnc","Do not contact"],["all","Everyone"]];
 V.calls=()=>{if(!M.length)return`<h1>People</h1><div class="card">Add the club list in <a href="#setup">Setup</a> first.</div>`;
  if(!UI.pf){UI.pf=callRank("").length?"call":"all"}const f=(UI.pq||"").trim()?"all":UI.pf,ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort(),L=peopleFilter(f,UI.pq||"",UI.area||""),cnt=UI.pcount||40;UI.vis=L;
  return`<h1>People</h1><p class="s">Tap anyone to call, message and record how it went.</p>
@@ -1020,10 +1020,10 @@ const nv=m=>m.v?[...m.v].filter(x=>x!="N").length:null;
 const tierName=n=>n===null?"":n==3?"all 3":n==2?"2 of 3":n==1?"1 of 3":"none";
 const F0=()=>({vh:"",yr:"",mode:"",trend:"",ym:"",called:"",msgd:"",has:"",note:"",vtd:"",known:"",letter:"",sort:"pri"});
 UI.F=UI.F||F0();
-const STAT=[["call","To call"],["fu","Follow-ups due"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["dnc","Do not contact"],["all","Everyone"]];
+const STAT=[["call","To call"],["fu","Follow-ups due"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["cr","Can't reach"],["dnc","Do not contact"],["all","Everyone"]];
 const VIEWS=[["Call first",{st:"call",F:{}}],["Undecided who always vote",{st:"und",F:{vh:"3"}}],["Not marked, voted 2+",{st:"unm",F:{vh:"2+"}}],["Supporters not messaged",{st:"sup",F:{msgd:"no"}}],["Never voted, not marked",{st:"unm",F:{vh:"0"}}]];
 function ctx(){const p=M.map(m=>last10(m.p)),sp={};p.forEach(x=>{if(x.length==10)sp[x]=(sp[x]||0)+1});return{td:todayS(),p,sp,call:new Set(callRank(""))}}
-function stOK(st,i,t,c){switch(st){case"call":return c.call.has(i);case"und":return t.s==3;case"sup":return t.s>=4;case"opp":return !!t.s&&t.s<=2;case"unm":return !t.s&&!t.sk&&!t.dnc;case"rep":return !!t.sd&&!t.s&&!t.sk;case"dnc":return !!t.dnc;case"fu":return (t.s==3||t.s==4)&&!t.dnc&&(!t.cd||daysBetween(t.cd,c.td)>=7);case"vh":return !!(UI.vht&&UI.vht(M[i]));default:return true}}
+function stOK(st,i,t,c){switch(st){case"call":return c.call.has(i);case"und":return t.s==3;case"sup":return t.s>=4;case"opp":return !!t.s&&t.s<=2;case"unm":return !t.s&&!t.sk&&!t.dnc&&!t.cr;case"cr":return !!t.cr;case"rep":return !!t.sd&&!t.s&&!t.sk;case"dnc":return !!t.dnc;case"fu":return (t.s==3||t.s==4)&&!t.dnc&&(!t.cd||daysBetween(t.cd,c.td)>=7);case"vh":return !!(UI.vht&&UI.vht(M[i]));default:return true}}
 function oOK(F,m,i,t,c){
  if(F.vh){const n=nv(m);if(n===null)return false;if(F.vh=="2+"){if(n<2)return false}else if(n!=+F.vh)return false}
  if(F.yr){const k=["2022","2024","2025"].indexOf(F.yr);if(!m.v||m.v[k]=="N")return false}
@@ -1074,7 +1074,7 @@ V.calls=()=>{if(!M.length)return Vcalls0();
  const w=wide(),{L,sc,oc,ac,st}=plist(),cnt=UI.pcount||(w?120:40),area=UI.area||"",F=UI.F;UI.vis=L;
  const ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort();
  const act=Object.keys(FLAB).filter(k=>F[k]).length+(area?1:0);
- const MAINS=["call","und","sup","unm","all"],chipB=([k,l])=>`<button class="${k==st?"on":""}" aria-pressed="${k==st}" onclick="setSt('${k}')">${l}<b>${sc[k].toLocaleString()}</b></button>`;
+ const MAINS=["call","und","sup","unm","cr","all"],chipB=([k,l])=>`<button class="${k==st?"on":""}" aria-pressed="${k==st}" onclick="setSt('${k}')">${l}<b>${sc[k].toLocaleString()}</b></button>`;
  const chips=(st=="vh"&&UI.vhl?`<button class="on">${esc(UI.vhl)}</button>`:"")+STAT.filter(x=>MAINS.includes(x[0])||x[0]==st).map(chipB).join("");
  const one=k=>`<label>${FLAB[k][0]}<select onchange="setF('${k}',this.value)">${Object.entries(FLAB[k][1]).map(([v,l])=>`<option value="${v}" ${F[k]==v?"selected":""}>${l}${k=="letter"&&v==""?"":" ("+(oc[k][v]||0).toLocaleString()+")"}</option>`).join("")}</select></label>`;
  const pill=(k,v,l,n)=>`<button class="pill${F[k]==v?" on":""}" aria-pressed="${F[k]==v}" onclick="togF('${k}','${v}')">${l}${n!=null?" <b>"+n.toLocaleString()+"</b>":""}</button>`;
@@ -1876,6 +1876,39 @@ window.phPick=async function(inp){const fs=[...inp.files];if(!fs.length||UI.busy
   window.phReset&&window.phReset()}catch(e){UI.phm="Stopped: "+(e&&e.message||e)+(/42P01|404|PGRST205/.test(String(e&&e.message))?" The photo table is missing: run step 005 first.":"")}render()};
 const PH1=V.setup;V.setup=function(){const h=String(PH1.apply(this,arguments));if(UI.demo||!M.length||!window.tarsMedia)return h;
  return h+`<div class="card"><b>8. Member photos</b><p class="mut">Choose the photos zip once. Photos are stored privately and only shown after login. People who are no longer on the list are skipped.</p><input type="file" accept=".zip,.jpg,.jpeg" multiple onchange="phPick(this)" ${UI.busy?"disabled":""}>${UI.phm?`<div class="hd-alert info">${esc(UI.phm)}</div>`:""}</div>`};
+})();
+/* ---------- Can't reach: one tap, with Undo; number check ---------- */
+(function(){
+const toastU=t=>{let e=document.getElementById("toastu");if(!e){e=document.createElement("div");e.id="toastu";document.body.appendChild(e)}e.innerHTML='<span></span><button onclick="undoTag()">Undo</button>';e.firstChild.textContent=t;e.className="show";clearTimeout(toastU.k);toastU.k=setTimeout(()=>{e.className=""},8000)};
+const R=["Wrong number","Switched off","No answer after tries","Moved away","No number","Refused to talk"];
+window.crSet=function(k){const i=UI.cur,t=tg(i),r=R[k],nm=M[i].n.split(" ")[0];if(t.cr==r){setT(i,{cr:"",nc:t.nc=="wrong"?"":t.nc});toastU("Back on the call list: "+nm);if(UI.csOpen)csShow();return}
+ setT(i,{cr:r,cd:todayS(),...(r=="Wrong number"?{nc:"wrong"}:{})});toastU("Moved to Can't reach: "+nm);csNext(true)};
+window.crOk=function(){const i=UI.cur,t=tg(i),nm=M[i].n.split(" ")[0];if(t.nc=="ok"){setT(i,{nc:""});toastU("Number check removed: "+nm)}else{setT(i,{nc:"ok",cr:t.cr=="Wrong number"?"":t.cr});toastU("Number is correct: "+nm)}csShow()};
+const crSec=(i,t)=>`<div class="cs-sec">Can't reach this person?</div><div class="fchips wrap">${R.map((x,k)=>`<button class="${t.cr==x?"on":""}" onclick="crSet(${k})">${x}</button>`).join("")}</div>
+ <div class="row" style="margin-top:6px"><button class="${t.nc=="ok"?"":"o"}" onclick="crOk()">${t.nc=="ok"?"✓ Number is correct":"Number is correct"}</button>${t.cr?`<button class="o" onclick="crSet(${R.indexOf(t.cr)})">Resolved: back to call list</button>`:""}</div>`;
+const CH9=window.csHtml;window.csHtml=function(){const h=String(CH9.apply(this,arguments)),i=UI.cur;if(!M[i])return h;return h.replace('<div class="cs-sec">Note</div>',crSec(i,tg(i))+'<div class="cs-sec">Note</div>')};
+/* Home: one small line */
+const CT1=V.today;V.today=function(){const h=String(CT1.apply(this,arguments));if(UI.demo||!M.length)return h;const c={};let n=0;for(let i=0;i<M.length;i++){const t=tg(i);if(t.cr){n++;c[t.cr]=(c[t.cr]||0)+1}}if(!n)return h;
+ const top=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,3).map(k=>c[k]+" "+k.toLowerCase()).join(", ");
+ return h+`<div class="mut" style="margin:10px 2px;font-size:13px">Can't reach: <b>${n.toLocaleString()}</b> (${esc(top)}). <a href="javascript:location.hash='calls';setSt('cr')">Open</a></div>`};
+})();
+/* ---------- Colour cues (same meaning everywhere, never colour alone) ---------- */
+(function(){
+const s=document.createElement("style");s.id="cuecss";
+const ic=[["2fbf71","\\2713"],["8bd450","\\2713"],["f5b83d","?"],["f08a3c","\\2715"],["ef5350","\\2715"]];
+let c=":root{--sel:#e6e9ef;--fu:#4c7ef3;--cr:#8b94a5}";
+/* selection = neutral light outline, never a tag colour */
+c+=".pbar .fchips button.on{background:#ffffff1a!important;color:#fff!important;box-shadow:0 0 0 1.5px #e6e9ef inset}.pill.on,.afc,.mkrow button.on{background:#ffffff14!important;border-color:#e6e9ef!important;color:#fff!important}.pill.on::before,.mkrow button.on::before{content:'\\2713 ';font-weight:800;color:#e6e9ef!important}.fq select.on{border-color:#e6e9ef;box-shadow:0 0 0 1px #e6e9ef}.step .sh .sc{color:#e6e9ef}";
+/* stance buttons: tinted when idle, solid in their own colour with a white ring when chosen */
+c+=".qk .q,.out{position:relative}.qk .q.on,.out.sel{background:var(--oc)!important;color:#0b0d12!important;border-color:#fff!important;box-shadow:0 0 0 2px var(--oc)!important}.out.sel::after{content:'';margin:0}";
+ic.forEach(([h,g])=>{c+=`.out[style*='${h}']::before,.qk .q[style*='${h}']::before,.spill[style*='${h}']::before{content:'${g}';font-weight:800;margin-right:5px}`;c+=`.qk .q[style*='${h}']::before{margin-right:3px}`});
+/* can't reach / follow-up / not contacted */
+c+=".spill.cr{background:#8b94a522!important;color:#aab2c0!important}.spill.cr::before{content:'\\26A0';margin-right:5px}.spill.fu{background:#4c7ef322!important;color:#8fb0ff!important}.spill.fu::before{content:'\\23F0';margin-right:5px}";
+c+=".legend1{font-size:12px;color:#8b94a5;margin:8px 2px;display:flex;flex-wrap:wrap;gap:10px}.legend1 i{font-style:normal;font-weight:800}";
+s.textContent=c.split("}").filter(x=>x.trim()).map(r=>{const k=r.indexOf("{");const sel=r.slice(0,k).split(",").map(x=>x.trim().startsWith(":root")?x:"html body "+x.trim()).join(",");return sel+r.slice(k)+"}"}).join("");document.head.appendChild(s);
+window.LEG1=`<div class="legend1"><span><i style="color:#2fbf71">✓</i> supports</span><span><i style="color:#f5b83d">?</i> undecided</span><span><i style="color:#ef5350">✕</i> opposed</span><span><i style="color:#8b94a5">○</i> not contacted</span><span><i style="color:#4c7ef3">⏰</i> follow-up</span><span><i style="color:#8b94a5">⚠</i> can't reach</span></div>`;
+const CL=V.calls;V.calls=function(){const h=String(CL.apply(this,arguments));return h.replace('<div class="plist">',window.LEG1+'<div class="plist">')};
+const CT=V.today;V.today=function(){const h=String(CT.apply(this,arguments));return UI.demo?h:h+window.LEG1};
 })();
 (function(){const t0=Date.now();const chk=()=>{const a=document.getElementById("app");if(!a)return;if(/^Loading/.test(a.innerText.trim())||!a.innerText.trim()){a.innerHTML='<div class="card"><b>Still loading…</b><p>The server is slow right now. Your data is safe. This page keeps trying.</p><div class="row"><button onclick="location.reload()">Try again now</button></div></div>'}};
  setTimeout(chk,8000);setTimeout(()=>{const a=document.getElementById("app");if(a&&/Still loading/.test(a.innerText)){try{location.reload()}catch(e){}}},30000)})();
