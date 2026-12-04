@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-0656";
+const BUILD="20261204-0700";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-0656")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-0700")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1407,7 +1407,11 @@ function nameCmd(q){const m=q.trim().match(/^(?:message|whatsapp|call|find|open|
  const nm=m[1].trim();if(!hit.length)return[`No member named "${nm}" is in the list. Search People by name or phone, or add them: say "Add ${nm} 98XXXXXXXX", or Setup, Add one member.`,[]];
  if(hit.length==1)return[`Found ${M[hit[0]].n}${M[hit[0]].a?" ("+M[hit[0]].a+")":""}. Tap the name to open them, then press Call or WhatsApp.`,hit];
  return[`${hit.length} members match "${nm}". Tap the right one${hit.length>6?" (first 6 shown; type more of the name to narrow it)":""}.`,hit.slice(0,6)]}
-const LA0=localAnswer;localAnswer=function(q){return LA0(q)||nameCmd(q)};
+const LA0=localAnswer;localAnswer=function(q){const t=String(q||"").trim();
+ if(/^(who|what) are you\??$|^tell me about yourself\??$/i.test(t))return["I am "+bot()+", the campaign office assistant"+(ST.cand?" for "+ST.cand.split(" ")[0]:"")+". I am an AI, and I do not know which model is behind me. I answer from the numbers in this app and I never change anything until you tap Confirm.",[]];
+ if(/आप कौन|तुम कौन|आप क्या हैं/.test(t))return["मैं "+bot()+" हूँ, कैंपेन ऑफिस असिस्टेंट। मैं एक AI हूँ और मुझे नहीं पता कि मेरे पीछे कौन सा मॉडल है। मैं इस ऐप के आँकड़ों से जवाब देता हूँ, और आपके Confirm दबाने से पहले कुछ नहीं बदलता।",[]];
+ if(/तुम्ही कोण|तू कोण|आपण कोण/.test(t))return["मी "+bot()+" आहे, प्रचार कार्यालयाचा सहाय्यक. मी एक AI आहे आणि माझ्यामागे कोणते मॉडेल आहे ते मला माहीत नाही. मी या अॅपमधील आकड्यांवरून उत्तर देतो आणि तुम्ही Confirm दाबेपर्यंत काहीही बदलत नाही.",[]];
+ return LA0(q)||nameCmd(q)};
 
 /* ---------- compact prompt so one request fits the free AI limit ---------- */
 function COMPACT(){return `You are ${bot()}, the campaign office assistant for ${ST.cand?ST.cand:"a candidate"} in the Poona Club election in Pune, India (about ${M.length} members, voting 16 December 2026). You are an AI assistant inside the campaign desk app, not ChatGPT, Claude, Gemini or any named product; if asked what model you are, say you are an AI run through the campaign desk and you do not know which. The person is the candidate or a helper.
