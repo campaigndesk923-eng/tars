@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-1327";
+const BUILD="20261204-1344";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-1327")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-1344")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -720,7 +720,7 @@ function peopleFilter(f,q,area){let L=[];if(f=="call")L=callRank(area);else{for(
  if(q){q=q.toLowerCase();L=L.filter(i=>(M[i].n+" "+(M[i].a||"")+" "+M[i].p).toLowerCase().includes(q))}return L}
 const PF=[["call","To call"],["und","Undecided"],["sup","Supporters"],["unm","Not marked"],["rep","Replies waiting"],["opp","Against"],["cr","Can't reach"],["dnc","Do not contact"],["all","Everyone"]];
 V.calls=()=>{if(!M.length)return`<h1>People</h1><div class="card">Add the club list in <a href="#setup">Setup</a> first.</div>`;
- if(!UI.pf){UI.pf=callRank("").length?"call":"all"}const f=(UI.pq||"").trim()?"all":UI.pf,ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort(),L=peopleFilter(f,UI.pq||"",UI.area||""),cnt=UI.pcount||40;UI.vis=L;
+ if(!UI.pf){UI.pf="all"}const f=(UI.pq||"").trim()?"all":UI.pf,ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort(),L=peopleFilter(f,UI.pq||"",UI.area||""),cnt=UI.pcount||40;UI.vis=L;
  return`<h1>People</h1><p class="s">Tap anyone to call, message and record how it went.</p>
  <input id="pq" class="search" placeholder="Search name, phone or area" value="${esc(UI.pq||"")}" oninput="UI.pq=this.value;UI.pcount=40;render()">
  ${(UI.pq||"").trim()?`<p class="mut" style="margin:0 0 6px">Searching everyone. Clear the box to use the filters.</p>`:""}<div class="fchips">${f=="vh"&&UI.vhl?`<button class="on">${esc(UI.vhl)}</button>`:""}${PF.map(([k,l])=>`<button class="${k==f?"on":""}" onclick="UI.pf='${k}';UI.pcount=40;render()">${l}</button>`).join("")}</div>
@@ -1066,16 +1066,16 @@ window.applySaved=k=>{const v=views()[k];if(v)applyView(v.st,v.F,v.area)};
 window.delSaved=k=>{const v=views();v.splice(k,1);saveViews(v);render()};
 window.saveView=()=>{const n=((document.getElementById("svn")||{}).value||"").trim().slice(0,30);if(!n)return;const v=views();v.push({n,st:UI.pf||"call",F:{...UI.F},area:UI.area||""});saveViews(v);UI.svn=false;toast("View saved");render()};
 window.setF=(k,v)=>{UI.F[k]=v;UI.pcount=0;render()};window.togF=(k,v)=>{UI.F[k]=UI.F[k]==v?"":v;UI.pcount=0;render()};
-window.setSt=k=>{UI.pf=k;UI.pcount=0;UI.vhl="";render()};
+window.setSt=k=>{UI.pf=(UI.pf==k&&k!="all")?"all":k;UI.pcount=0;UI.vhl="";render()};
 window.goSt=(st,F)=>{UI.pf=st;UI.F={...F0(),...(F||{})};UI.pq="";UI.area="";UI.pcount=0;UI.csDismissed=false;UI.cur=null;if(location.hash=="#calls")render();else location.hash="calls"};
 const Vcalls0=V.calls;
 V.calls=()=>{if(!M.length)return Vcalls0();
- if(!UI.pf)UI.pf=callRank("").length?"call":"all";
+ if(!UI.pf)UI.pf="all";
  const w=wide(),{L,sc,oc,ac,st}=plist(),cnt=UI.pcount||(w?120:40),area=UI.area||"",F=UI.F;UI.vis=L;
  const ar=[...new Set(M.map(m=>m.a).filter(Boolean))].sort();
  const act=Object.keys(FLAB).filter(k=>F[k]).length+(area?1:0);
- const MAINS=["call","und","sup","unm","cr","all"],chipB=([k,l])=>`<button class="${k==st?"on":""}" aria-pressed="${k==st}" onclick="setSt('${k}')">${l}<b>${sc[k].toLocaleString()}</b></button>`;
- const chips=(st=="vh"&&UI.vhl?`<button class="on">${esc(UI.vhl)}</button>`:"")+STAT.filter(x=>MAINS.includes(x[0])||x[0]==st).map(chipB).join("");
+ const MAINS=["call","und","sup","unm","cr"],chipB=([k,l])=>`<button class="${k==st?"on":""}" aria-pressed="${k==st}" onclick="setSt('${k}')">${l}<b>${sc[k].toLocaleString()}</b></button>`;
+ const chips=(st=="vh"&&UI.vhl?`<button class="on">${esc(UI.vhl)}</button>`:"")+STAT.filter(x=>MAINS.includes(x[0])||(x[0]==st&&st!="all")).map(chipB).join("");
  const one=k=>`<label>${FLAB[k][0]}<select onchange="setF('${k}',this.value)">${Object.entries(FLAB[k][1]).map(([v,l])=>`<option value="${v}" ${F[k]==v?"selected":""}>${l}${k=="letter"&&v==""?"":" ("+(oc[k][v]||0).toLocaleString()+")"}</option>`).join("")}</select></label>`;
  const pill=(k,v,l,n)=>`<button class="pill${F[k]==v?" on":""}" aria-pressed="${F[k]==v}" onclick="togF('${k}','${v}')">${l}${n!=null?" <b>"+n.toLocaleString()+"</b>":""}</button>`;
  const group=ks=>ks.map(k=>`<div class="fq"><div class="fl">${FLAB[k][0]}</div><div class="pills">${Object.entries(FLAB[k][1]).filter(([v])=>v!=="").map(([v,l])=>pill(k,v,l,k=="letter"?null:(oc[k][v]||0))).join("")}</div></div>`).join("");
@@ -1096,7 +1096,7 @@ V.calls=()=>{if(!M.length)return Vcalls0();
  <div class="pbar"><div class="prow1"><input id="pq" class="search" style="margin:0" placeholder="Search name, phone, ID or area" value="${esc(UI.pq||"")}" oninput="UI.pq=this.value;UI.pcount=0;render()"><button class="o fbtn ${act?"hot":""}" onclick="UI.fopen=!UI.fopen;render()">Filters${act?" ("+act+")":""} ${UI.fopen?"▴":"▾"}</button><label class="srt">Sort <select onchange="setF('sort',this.value)">${SORTS.map(([v,l])=>`<option value="${v}" ${(F.sort||"pri")==v?"selected":""}>${l}</option>`).join("")}</select></label></div>
  ${(UI.pq||"").trim()?`<p class="mut" style="margin:6px 0 0">Searching everyone. Clear the box to use the status filter.</p>`:""}
  <div class="fchips">${chips}</div>${actRow}${UI.fopen?`<div class="fpanel">${sel}</div>`:""}</div>
- <div class="psum"><span><b>${L.length.toLocaleString()}</b> ${L.length==1?"person":"people"}</span>${act?`<button class="o" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="UI.F=F0x();UI.area='';UI.pcount=0;render()">Clear filters</button>`:""}</div>
+ <div class="psum"><span>${st=="all"&&!act&&!(UI.pq||"").trim()?"Showing everyone (<b>"+L.length.toLocaleString()+"</b>)":"<b>"+L.length.toLocaleString()+"</b> "+(L.length==1?"person":"people")}</span>${act?`<button class="o" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="UI.F=F0x();UI.area='';UI.pcount=0;render()">Clear filters</button>`:""}</div>
  <div class="plist">${rows}</div>${L.length>cnt?`<button class="o" style="width:100%;margin-top:8px" onclick="UI.pcount=${cnt+120};render()">Show more (${(L.length-cnt).toLocaleString()} left)</button>`:""}`};
 window.F0x=F0;
 /* rows */
@@ -1864,18 +1864,18 @@ const RM1=V.setup;V.setup=function(){const h=String(RM1.apply(this,arguments));i
 /* ---------- Photos: Setup card (one-time load from the zip) ---------- */
 (function(){
 const css=document.createElement("style");css.textContent=`.av2.phv.hasph{padding:0;overflow:hidden;background:#0d1117}.av2.phv img{width:100%;height:100%;object-fit:cover;display:block}`;document.head.appendChild(css);
-window.phPick=async function(inp){const fs=[...inp.files];if(!fs.length||UI.busy)return;UI.phm="Reading the files…";render();
+window.phPick=async function(inp,suf){suf=suf||"";const fs=[...inp.files];if(!fs.length||UI.busy)return;UI.phm="Reading the files…";render();
  try{let items=[];const add=(name,blob)=>{const b=name.split("/").pop().replace(/\.(jpe?g|png)$/i,"");if(/\.(jpe?g|png)$/i.test(name)&&b&&!b.startsWith("."))items.push([b,blob])};
   for(const f of fs){if(/\.zip$/i.test(f.name)){if(!window.JSZip)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");const z=await JSZip.loadAsync(f);const names=Object.keys(z.files).filter(n=>!z.files[n].dir);for(let k=0;k<names.length;k++){add(names[k],await z.files[names[k]].async("blob"));if(k%500==0){UI.phm="Reading… "+k+" of "+names.length;render();await new Promise(r=>setTimeout(r,0))}}}else add(f.name,f)}
   const byId={};M.forEach(m=>{if(m.id)byId[String(m.id).toUpperCase()]=String(m.id)});
   const rows=[];let skip=0;const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(b)});
-  for(let k=0;k<items.length;k++){const id=byId[items[k][0].toUpperCase()];if(!id){skip++;continue}rows.push({id,d:await b64(items[k][1])})}
+  for(let k=0;k<items.length;k++){const id=byId[items[k][0].toUpperCase()];if(!id){skip++;continue}rows.push({id:id+suf,d:await b64(items[k][1])})}
   if(!rows.length)throw new Error("No photo matched a member number. Files must be named like A100.jpg.");
   const n=await window.phUpload(rows,(a,b)=>{UI.phm="Uploading photos… "+a.toLocaleString()+" of "+b.toLocaleString();render()});
   UI.phm="Done. "+n.toLocaleString()+" photos saved."+(skip?" "+skip+" files skipped because those people are not on the list.":"");
   window.phReset&&window.phReset()}catch(e){UI.phm="Stopped: "+(e&&e.message||e)+(/42P01|404|PGRST205/.test(String(e&&e.message))?" The photo table is missing: run step 005 first.":"")}render()};
 const PH1=V.setup;V.setup=function(){const h=String(PH1.apply(this,arguments));if(UI.demo||!M.length||!window.tarsMedia)return h;
- return h+`<div class="card"><b>8. Member photos</b><p class="mut">Choose the photos zip once. Photos are stored privately and only shown after login. People who are no longer on the list are skipped.</p><input type="file" accept=".zip,.jpg,.jpeg" multiple onchange="phPick(this)" ${UI.busy?"disabled":""}>${UI.phm?`<div class="hd-alert info">${esc(UI.phm)}</div>`:""}</div>`};
+ return h+`<div class="card"><b>8. Member photos</b><p class="mut">Choose the photos zip once. Photos are stored privately and only shown after login. People who are no longer on the list are skipped.</p><input type="file" accept=".zip,.jpg,.jpeg" multiple onchange="phPick(this)" ${UI.busy?"disabled":""}><p class="mut" style="margin:10px 0 4px">Larger photos for the member card (optional, same way):</p><input type="file" accept=".zip,.jpg,.jpeg" multiple onchange="phPick(this,'@256')" ${UI.busy?"disabled":""}>${UI.phm?`<div class="hd-alert info">${esc(UI.phm)}</div>`:""}</div>`};
 })();
 /* ---------- Can't reach: one tap, with Undo; number check ---------- */
 (function(){
@@ -1890,7 +1890,7 @@ const CH9=window.csHtml;window.csHtml=function(){const h=String(CH9.apply(this,a
 /* Home: one small line */
 const CT1=V.today;V.today=function(){const h=String(CT1.apply(this,arguments));if(UI.demo||!M.length)return h;const c={};let n=0;for(let i=0;i<M.length;i++){const t=tg(i);if(t.cr){n++;c[t.cr]=(c[t.cr]||0)+1}}if(!n)return h;
  const top=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,3).map(k=>c[k]+" "+k.toLowerCase()).join(", ");
- return h+`<div class="mut" style="margin:10px 2px;font-size:13px">Can't reach: <b>${n.toLocaleString()}</b> (${esc(top)}). <a href="javascript:location.hash='calls';setSt('cr')">Open</a></div>`};
+ return h+`<div class="mut" style="margin:10px 2px;font-size:13px">Can't reach: <b>${n.toLocaleString()}</b> (${esc(top)}). <a href="javascript:UI.pf='cr';UI.pcount=0;location.hash='calls';render()">Open</a></div>`};
 })();
 /* ---------- Colour cues (same meaning everywhere, never colour alone) ---------- */
 (function(){
@@ -1909,6 +1909,14 @@ s.textContent=c.split("}").filter(x=>x.trim()).map(r=>{const k=r.indexOf("{");co
 window.LEG1=`<div class="legend1"><span><i style="color:#2fbf71">✓</i> supports</span><span><i style="color:#f5b83d">?</i> undecided</span><span><i style="color:#ef5350">✕</i> opposed</span><span><i style="color:#8b94a5">○</i> not contacted</span><span><i style="color:#4c7ef3">⏰</i> follow-up</span><span><i style="color:#8b94a5">⚠</i> can't reach</span></div>`;
 const CL=V.calls;V.calls=function(){const h=String(CL.apply(this,arguments));return h.replace('<div class="plist">',window.LEG1+'<div class="plist">')};
 const CT=V.today;V.today=function(){const h=String(CT.apply(this,arguments));return UI.demo?h:h+window.LEG1};
+})();
+/* ---------- Member card redesign: big face, name, number, phone ---------- */
+(function(){
+const s=document.createElement("style");s.textContent=`html body .cs-who{align-items:flex-start;gap:16px}html body .cs-who .av2{width:104px;height:104px;border-radius:18px;font-size:30px}html body .cs-name{font-size:28px;line-height:1.1}html body .cs-ph{font-size:19px;font-weight:650;letter-spacing:.3px;margin-top:6px;font-variant-numeric:tabular-nums}html body .cs-id{display:inline-block;font-size:12px;color:#8b94a5;border:1px solid #2a3140;border-radius:6px;padding:1px 7px;margin-top:6px}html body .prow .av2,html body .prow2 .av2{width:54px;height:54px;border-radius:12px;font-size:17px}`;document.head.appendChild(s);
+const CHx=window.csHtml;window.csHtml=function(){let h=String(CHx.apply(this,arguments));const i=UI.cur,m=M[i];if(!m)return h;
+ h=h.replace('<div class="cs-who"><span data-ph=','<div class="cs-who"><span data-ph2="1" data-ph=');
+ h=h.replace(/(<div class="cs-who">[\s\S]*?<div class="cs-name">[\s\S]*?<\/div>)/,(x)=>{const p=String(m.p||"").replace(/\D/g,"").slice(-10);return x+(p.length==10?`<div class="cs-ph">+91 ${p.slice(0,5)} ${p.slice(5)}</div>`:`<div class="cs-ph" style="color:#f5b83d">\u26A0 No phone number</div>`)+(m.id?`<span class="cs-id">No. ${esc(m.id)}</span>`:"")});
+ return h};
 })();
 (function(){const t0=Date.now();const chk=()=>{const a=document.getElementById("app");if(!a)return;if(/^Loading/.test(a.innerText.trim())||!a.innerText.trim()){a.innerHTML='<div class="card"><b>Still loading…</b><p>The server is slow right now. Your data is safe. This page keeps trying.</p><div class="row"><button onclick="location.reload()">Try again now</button></div></div>'}};
  setTimeout(chk,8000);setTimeout(()=>{const a=document.getElementById("app");if(a&&/Still loading/.test(a.innerText)){try{location.reload()}catch(e){}}},30000)})();
@@ -2011,10 +2019,12 @@ const PH={mem:{},none:{},q:new Set(),busy:false,db:null};
 PH.open=()=>PH.db||(PH.db=new Promise(res=>{try{const r=indexedDB.open("tars_ph",1);r.onupgradeneeded=()=>r.result.createObjectStore("p");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}}));
 PH.idbGet=async ids=>{const db=await PH.open();if(!db)return{};return new Promise(res=>{const o={},tx=db.transaction("p");const st=tx.objectStore("p");let n=ids.length;if(!n)return res(o);ids.forEach(id=>{const q=st.get(id);q.onsuccess=()=>{if(q.result)o[id]=q.result;if(--n==0)res(o)};q.onerror=()=>{if(--n==0)res(o)}})})};
 PH.idbPut=async o=>{const db=await PH.open();if(!db)return;try{const tx=db.transaction("p","readwrite"),st=tx.objectStore("p");Object.keys(o).forEach(k=>st.put(o[k],k))}catch(e){}};
-PH.paint=()=>{document.querySelectorAll("[data-ph]:not([data-pd])").forEach(el=>{const d=PH.mem[el.getAttribute("data-ph")];if(d){el.setAttribute("data-pd","1");el.innerHTML='<img alt="" src="data:image/jpeg;base64,'+d+'">';el.classList.add("hasph")}})};
+PH.keyOf=el=>{const id=el.getAttribute("data-ph");return el.hasAttribute("data-ph2")&&!PH.none[id+"@256"]?id+"@256":id};
+PH.paint=()=>{document.querySelectorAll("[data-ph]:not([data-pd])").forEach(el=>{const id=el.getAttribute("data-ph"),k=PH.keyOf(el);let d=PH.mem[k];if(!d&&k!==id)d=PH.mem[id];if(d){if(k===id||PH.mem[k])el.setAttribute("data-pd","1");el.innerHTML='<img alt="" src="data:image/jpeg;base64,'+d+'">';el.classList.add("hasph")}})};
 PH.run=async()=>{if(PH.busy||(PH.errAt&&Date.now()-PH.errAt<300000))return;PH.busy=true;try{const c=C();if(!c||c.use!="sb"||!c.sb){return}
- for(let g=0;g<6;g++){const want=[...new Set([...document.querySelectorAll("[data-ph]:not([data-pd])")].map(e=>e.getAttribute("data-ph")))].filter(id=>!(id in PH.mem)&&!PH.none[id]).slice(0,40);
-  if(!want.length)break;const got=await PH.idbGet(want);Object.keys(got).forEach(k=>PH.mem[k]=got[k]);const need=want.filter(id=>!(id in PH.mem));
+ for(let g=0;g<6;g++){const ks=[];document.querySelectorAll("[data-ph]:not([data-pd])").forEach(e=>{const id=e.getAttribute("data-ph");ks.push(PH.keyOf(e));if(e.hasAttribute("data-ph2"))ks.push(id)});
+  const want=[...new Set(ks)].filter(k=>!(k in PH.mem)&&!PH.none[k]).slice(0,40);
+  if(!want.length)break;const got=await PH.idbGet(want);Object.keys(got).forEach(k=>PH.mem[k]=got[k]);const need=want.filter(k=>!(k in PH.mem));
   if(need.length){const j=await H(c,"photos?id=in.("+need.map(id=>enc('"'+id+'"')).join(",")+")&select=id,d");const f={};(j||[]).forEach(x=>{PH.mem[x.id]=x.d;f[x.id]=x.d});PH.idbPut(f);need.forEach(id=>{if(!(id in f))PH.none[id]=1})}
   PH.paint()}PH.paint()}catch(e){PH.errAt=Date.now()}finally{PH.busy=false}};
 let phT=0;const phKick=()=>{clearTimeout(phT);phT=setTimeout(()=>{PH.paint();PH.run()},150)};
