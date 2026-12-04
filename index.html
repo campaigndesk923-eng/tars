@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-0729";
+const BUILD="20261204-0829";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-0729")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-0829")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1882,8 +1882,16 @@ window.sbCopy=async function(src,dst,say){
  const ops=[];L.forEach(d=>ops.push({op:"set",path:"list/"+d.id,data:d.data}));T.forEach(d=>ops.push({op:"set",path:"tags/"+d.id,data:d.data}));if(S.exists){const d={...S.data};delete d.movedTo;ops.push({op:"set",path:"settings/main",data:d})}
  for(let i=0;i<ops.length;i+=6){say("Copying "+Math.min(ops.length,i+6)+" of "+ops.length+"…");await dst({op:"batch",ops:ops.slice(i,i+6)})}
  say("Checking the copy…");const L2=(await dst({op:"col",path:"list"})).docs,T2=(await dst({op:"col",path:"tags"})).docs;
- const cnt=a=>a.reduce((n,d)=>n+((d.data.r||[]).length),0),keys=a=>a.reduce((n,d)=>n+Object.keys(d.data).length,0),norm=a=>JSON.stringify(a.map(d=>[d.id,d.data]).sort((x,y)=>x[0]<y[0]?-1:1));
- if(!(cnt(L)==cnt(L2)&&keys(T)==keys(T2)&&norm(T)==norm(T2)))throw new Error("The copy does not match ("+cnt(L)+" vs "+cnt(L2)+" members, "+keys(T)+" vs "+keys(T2)+" marks). Nothing was switched.");
+ const cnt=a=>a.reduce((n,d)=>n+((d.data.r||[]).length),0),keys=a=>a.reduce((n,d)=>n+Object.keys(d.data).length,0);
+ /* Compare by meaning, not by bytes: key order is ignored (Postgres jsonb reorders keys), nested values compared deeply. */
+ const canon=v=>v===null||typeof v!="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canon).join(",")+"]":"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}";
+ const diffs=[],byId=a=>{const m={};a.forEach(d=>m[d.id]=d.data);return m};
+ const cmp=(kind,A,B)=>{const a=byId(A),b=byId(B);Object.keys(a).forEach(id=>{if(!(id in b)){diffs.push(kind+" "+id+": missing in copy");return}
+   if(kind=="tags"){const ka=Object.keys(a[id]),kb=Object.keys(b[id]);ka.forEach(k=>{if(!(k in b[id]))diffs.push("tags "+id+" "+k+": missing");else if(canon(a[id][k])!==canon(b[id][k])){const x=a[id][k]||{},y=b[id][k]||{},f=[...new Set([...Object.keys(x),...Object.keys(y)])].filter(q=>canon(x[q])!==canon(y[q]));diffs.push("tags "+id+" "+k+": field "+(f.join(",")||"?")+" differs")}});kb.forEach(k=>{if(!(k in a[id]))diffs.push("tags "+id+" "+k+": extra in copy")})}
+   else if(canon(a[id])!==canon(b[id])){const ra=a[id].r||[],rb=b[id].r||[];let n=0;for(let q=0;q<Math.max(ra.length,rb.length);q++){if(canon(ra[q])!==canon(rb[q])){const c=ra[q]&&rb[q]?ra[q].map((_,ci)=>canon(ra[q][ci])!==canon(rb[q][ci])?ci:-1).filter(ci=>ci>=0):["row"];diffs.push("list "+id+" row "+q+": column "+c.join(",")+" differs");if(++n>=3)break}}}});
+  Object.keys(b).forEach(id=>{if(!(id in a))diffs.push(kind+" "+id+": extra in copy")})};
+ cmp("list",L,L2);cmp("tags",T,T2);
+ if(cnt(L)!=cnt(L2)||keys(T)!=keys(T2)||diffs.length)throw new Error("The copy does not match ("+cnt(L)+" vs "+cnt(L2)+" members, "+keys(T)+" vs "+keys(T2)+" marks). First differences: "+diffs.slice(0,4).join("; ")+(diffs.length>4?" (+"+(diffs.length-4)+" more)":"")+".");
  return{members:cnt(L2),marks:keys(T2)}};
 /* Devices that still point at the Sheet notice the move and switch by themselves. */
 window.sbFollow=async function(){const c=C();if(c&&c.use=="sb"&&c.url){const chk=async()=>{if(document.hidden)return;try{const r=await Promise.race([fetch(c.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"get",path:"settings/main",pass:c.pass})}).then(x=>x.json()),new Promise((_,j)=>setTimeout(()=>j(0),8000))]);
