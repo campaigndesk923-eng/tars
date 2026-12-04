@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-0841";
+const BUILD="20261204-1247";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-0841")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-1247")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1867,10 +1867,33 @@ async function H(c,path,o={}){const t=await auth(c);const r=await fetch(c.sb.url
  if(r.status==401){tok=null}if(!r.ok){const x=await r.text().catch(()=>"");throw new Error("Database error "+r.status+(x?": "+x.slice(0,120):""))}
  const tx=await r.text();return tx?JSON.parse(tx):null}
 const enc=encodeURIComponent;
+/* Cheap polling: ask only which chunks changed (about 2 KB), then fetch only new marks (about 150 bytes each). Full reload hourly as a safety net. */
+const ST_KEY=n=>"sb_state_"+n,FULL_MS=3600000;let mem={},noDelta=false;
+const loadSt=n=>{if(mem[n])return mem[n];try{mem[n]=JSON.parse(localStorage.getItem(ST_KEY(n))||"null")}catch(e){}return mem[n]||null};
+const saveSt=(n,s)=>{mem[n]=s;try{localStorage.setItem(ST_KEY(n),JSON.stringify(s))}catch(e){try{localStorage.removeItem(ST_KEY(n))}catch(x){}}};
+const out=s=>({docs:Object.keys(s.docs).map(id=>({id,data:s.docs[id]}))});
+async function fetchChunks(c,n,ids){const docs={};for(let i=0;i<ids.length;i+=20){const part=ids.slice(i,i+20);const j=await H(c,"kv?path=in.("+part.map(id=>enc('"'+n+"/"+id+'"')).join(",")+")&select=path,data");(j||[]).forEach(x=>{docs[x.path.slice(n.length+1)]=x.data})}return docs}
+const inflight={};
+function colCached(c,n){const f=inflight[n];if(f&&Date.now()-f.t<4000)return f.p;const p=colCached0(c,n);inflight[n]={t:Date.now(),p};p.catch(()=>{if(inflight[n]&&inflight[n].p===p)delete inflight[n]});return p}
+async function colCached0(c,n){
+ const stamps={};((await H(c,"kv?path=like."+enc(n+"/*")+"&select=path,updated_at&limit=5000"))||[]).forEach(x=>{if(x.path.indexOf("/",n.length+1)<0)stamps[x.path.slice(n.length+1)]=x.updated_at});
+ let s=loadSt(n);const ids=Object.keys(stamps);
+ if(!s||Date.now()-s.full>FULL_MS||(n=="tags"&&noDelta&&ids.some(id=>s.stamps[id]!==stamps[id]))){const docs=ids.length?await fetchChunks(c,n,ids):{};s={docs,stamps,full:Date.now(),maxU:s&&s.maxU||0};
+  if(n=="tags"){let mx=0;Object.values(docs).forEach(d=>Object.values(d).forEach(v=>{if(v&&typeof v.u=="number"&&v.u>mx)mx=v.u}));s.maxU=mx}saveSt(n,s);return out(s)}
+ const changed=ids.filter(id=>s.stamps[id]!==stamps[id]),gone=Object.keys(s.docs).filter(id=>!(id in stamps));
+ if(!changed.length&&!gone.length)return out(s);
+ gone.forEach(id=>{delete s.docs[id]});const covered=new Set();
+ if(n=="tags"&&!noDelta){try{const rows=await H(c,"rpc/kv_marks_since",{method:"POST",body:{since:Math.max(0,s.maxU-120000)}});
+   (rows||[]).forEach(r=>{const id=r.path.slice(5);if(!(id in stamps))return;(s.docs[id]=s.docs[id]||{})[r.k]=r.v;covered.add(id);if(r.v&&typeof r.v.u=="number"&&r.v.u>s.maxU)s.maxU=r.v.u})}
+  catch(e){if(/404|PGRST202|42883/.test(String(e.message)))noDelta=true;else throw e}}
+ const need=changed.filter(id=>!covered.has(id));if(need.length){const d=await fetchChunks(c,n,need);need.forEach(id=>{s.docs[id]=d[id]||{}})}
+ s.stamps=stamps;saveSt(n,s);return out(s)}
 window.__SBDB=async function(o){const c=C();if(!c||!c.sb)throw new Error("Database not set up on this device.");
+ if(o.op!="get"&&o.op!="col"){Object.keys(inflight).forEach(k=>delete inflight[k]);if(o.op=="clear"||o.op=="batch"||o.op=="set"||o.op=="del"){["tags","list"].forEach(n=>{delete mem[n];try{localStorage.removeItem(ST_KEY(n))}catch(e){}})}}
  switch(o.op){
  case"get":{const j=await H(c,"kv?path=eq."+enc(o.path)+"&select=data");return j&&j.length?{exists:true,data:j[0].data}:{exists:false}}
- case"col":{const p=o.path+"/";const j=await H(c,"kv?path=like."+enc(p+"*")+"&select=path,data&limit=5000");return{docs:(j||[]).filter(x=>x.path.indexOf("/",p.length)<0).map(x=>({id:x.path.slice(p.length),data:x.data}))}}
+ case"col":if(o.path=="tags"||o.path=="list")return colCached(c,o.path);
+ {const p=o.path+"/";const j=await H(c,"kv?path=like."+enc(p+"*")+"&select=path,data&limit=5000");return{docs:(j||[]).filter(x=>x.path.indexOf("/",p.length)<0).map(x=>({id:x.path.slice(p.length),data:x.data}))}}
  case"set":await H(c,"kv?on_conflict=path",{method:"POST",h:{Prefer:"resolution=merge-duplicates,return=minimal"},body:{path:o.path,data:o.data||{},updated_at:new Date().toISOString()}});return{ok:true}
  case"update":await H(c,"rpc/kv_merge",{method:"POST",body:{p:o.path,d:o.data||{}}});return{ok:true}
  case"del":await H(c,"kv?path=eq."+enc(o.path),{method:"DELETE"});return{ok:true}
