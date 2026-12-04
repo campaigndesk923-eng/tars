@@ -91,7 +91,7 @@ async function sample(input,opt={}){
  for(let n=0;n<6;n++){const j=await raw({op:"ai",anon,messages,tools});const a=j.message,c=a.tool_calls;
   if(!c||!c.length)return{text:a.content,provider:j.provider};
   messages.push(a);
-  for(const x of c){let r;try{const t=T.find(t=>t.name==x.function.name);r=t?await t.execute(JSON.parse(x.function.arguments||"{}")):{error:"no such tool"}}catch(e){r={error:String(e.message||e)}}
+  for(const x of c){let r;try{const t=T.find(t=>t.name==x.function.name);r=t?await (window.gateTool?window.gateTool(t,JSON.parse(x.function.arguments||"{}")):t.execute(JSON.parse(x.function.arguments||"{}"))):{error:"no such tool"}}catch(e){r={error:String(e.message||e)}}
    messages.push({role:"tool",tool_call_id:x.id,content:JSON.stringify(r)})}}
  return{text:"I stopped after several steps. Check the changes listed below."}}
 const caps={db,sample,mcp:{callTool:(s,t,a)=>raw({op:"mail",to:a.to[0],subject:a.subject,body:a.body})},
@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-0556";
+const BUILD="20261204-0624";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-0556")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-0624")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1324,6 +1324,25 @@ window.undoAskGo=async function(){const a=UI.undoAsk;if(!a)return;UI.undoAsk=nul
 window.undoAskNo=function(){UI.undoAsk=null;chatUpd()};
 const CH1=chatHtml;chatHtml=function(){const a=UI.undoAsk;return CH1()+(a?`<div class="aiw"><div class="av"></div><div class="bub ai"><b>Ready to undo:</b><br>${a.d.map(esc).join("<br>")}<div style="margin-top:8px"><button onclick="undoAskGo()">Undo these</button> <button class="o" onclick="undoAskNo()">Cancel</button></div></div></div>`:"")};
 
+/* ---------- Chat: the AI proposes, the person taps Confirm. Nothing changes silently. ---------- */
+const MUTT=new Set(["tag_member","mark_voted","mark_called","add_note","edit_note","edit_member","do_not_contact","add_member","set_targets","set_promises","set_candidate_name"]);
+function gateText(n,a){const m=M[a.idx],nm=m?m.n:"this member";const q=v=>"“"+String(v||"").slice(0,80)+"”";
+ switch(n){case"tag_member":return"Mark "+nm+" as "+(SL[a.stance]||"?")+(a.issue?" (cares about "+a.issue+")":"");
+ case"mark_voted":return"Mark "+nm+" as voted";case"mark_called":return"Record a call to "+nm+" today";
+ case"add_note":return"Add a note to "+nm+": "+q(a.note);case"edit_note":return a.note?"Replace the note for "+nm+" with "+q(a.note):"Delete the note for "+nm;
+ case"edit_member":return"Change details of "+nm+": "+["name","phone","email","area"].filter(k=>a[k]!=null&&String(a[k]).trim()).join(", ");
+ case"do_not_contact":return"Mark "+nm+" do not contact";case"add_member":return"Add a new member: "+q(a.name)+(a.area?" in "+a.area:"");
+ case"set_targets":return"Set numbers: "+["target","turnout","win"].filter(k=>a[k]!=null).map(k=>k+" "+a[k]).join(", ");
+ case"set_promises":return"Save the candidate's promises";case"set_candidate_name":return"Set the candidate name to "+q(a.name)}return n}
+window.gateTool=async function(t,a){if(!MUTT.has(t.name))return t.execute(a);if(t.name!="add_member"&&t.name.indexOf("set_")!=0&&!M[a.idx])return{error:"bad idx"};
+ (UI.pend2=UI.pend2||[]).push({t,a,txt:gateText(t.name,a)});chatUpd();
+ return{needsConfirmation:true,note:"Nothing has been changed yet. The person now sees a Confirm button under your reply. Say in one plain sentence what you propose and ask them to tap Confirm."}};
+window.gateOk=async function(){const L=UI.pend2||[];UI.pend2=null;UI.turn=[];const res=[];
+ for(const x of L){let r;try{r=await x.t.execute(x.a)}catch(e){r={error:String(e.message||e)}}res.push(r&&r.error?"Could not: "+x.txt+" ("+r.error+")":"Done: "+x.txt)}
+ UI.chat=UI.chat||[];UI.chat.push({role:"assistant",content:res.join(". "),acts:UI.turn.slice()});saveChat();chatUpd();render()};
+window.gateNo=function(){const n=(UI.pend2||[]).length;UI.pend2=null;UI.chat=UI.chat||[];UI.chat.push({role:"assistant",content:"Okay. I did not change "+(n==1?"that":"any of those")+"."});saveChat();chatUpd()};
+const CH2=chatHtml;chatHtml=function(){const p=UI.pend2;return CH2()+(p&&p.length&&!UI.cbusy?`<div class="aiw"><div class="av"></div><div class="bub ai"><b>${p.length==1?"I would do this:":"I would do these:"}</b><br>${p.map(x=>esc(x.txt)).join("<br>")}<div style="margin-top:8px"><button onclick="gateOk()">Confirm</button> <button class="o" onclick="gateNo()">Cancel</button></div><div class="mut" style="font-size:12px;margin-top:4px">Nothing changes until you press Confirm.</div></div></div>`:"")};
+
 /* ---------- Setup: clean start ---------- */
 window.startClean=async function(){const tests=M.map((m,i)=>i).filter(i=>/^test email/i.test(M[i].n||"")||isDemo(M[i]));
  const marked=TG.filter(x=>x&&(x.s||x.nt||x.cd||x.sd||x.v||x.dnc||x.sk||x.ed)).length,keepN=M.length-tests.length;
@@ -1472,16 +1491,18 @@ function homeCharts(){const L=x=>x.toLocaleString(),td=todayS();const C={5:0,4:0
  const SDt={5:"#37c48a",4:"#7fd6a8",3:"#e0a526",2:"#f08a5d",1:"#e5484d"},tot=Object.values(C).reduce((a,b)=>a+b,0)+unm||1;
  const bar=(lab,v,max,col,extra)=>`<div class="ch-r"><span class="ch-l">${lab}</span><span class="ch-b"><i style="width:${Math.max(v?2:0,100*v/Math.max(1,max))}%;background:${col}"></i></span><span class="ch-v">${extra||L(v)}</span></div>`;
  const st=[[5,"Supporter"],[4,"Leaning for"],[3,"Undecided"],[2,"Leaning against"],[1,"Against"]].map(([k,l])=>bar(l,C[k],Math.max(1,...Object.values(C)),SDt[k])).join("")+bar("Not marked",unm,unm||1,"#4b5263");
+ {const parts=[[5,"Supporter",C[5]],[4,"Leaning for",C[4]],[3,"Undecided",C[3]],[2,"Leaning against",C[2]],[1,"Against",C[1]]].map(x=>[x[1],x[2],SDt[x[0]]]).concat([["Not marked",unm,"#4b5263"]]);let acc=0;const g=parts.filter(x=>x[1]>0).map(x=>{const a0=acc/tot*100;acc+=x[1];return x[2]+" "+a0.toFixed(2)+"% "+(acc/tot*100).toFixed(2)+"%"}).join(",");
+  window.__donut=`<div class="dn"><div class="dn-r" style="background:conic-gradient(${g||"#4b5263 0 100%"})"><div class="dn-h"><b>${L(tot-unm)}</b><small>marked</small></div></div><div class="dn-l">${parts.map(x=>`<div><i style="background:${x[2]}"></i>${x[0]} <b>${L(x[1])}</b> <span class="mut">${Math.round(100*x[1]/tot)}%</span></div>`).join("")}</div></div>`}
  const days=[];for(let k=13;k>=0;k--){const d=new Date(Date.now()+19800000-k*86400000).toISOString().slice(0,10);days.push([d,day[d]||0])}const mx=Math.max(1,...days.map(x=>x[1]));
  const cal=`<div class="ch-cols">${days.map(([d,v])=>`<div class="ch-c" title="${d}: ${v}"><i style="height:${Math.max(v?3:0,100*v/mx)}%"></i></div>`).join("")}</div><div class="ch-ax"><span>${days[0][0].slice(5)}</span><span>${days[13][0].slice(5)}</span></div>`;
  const areas=Object.values(ar).sort((a,b)=>b.s-a.s).slice(0,6),amx=Math.max(1,...areas.map(a=>a.s));const vo=daysToVote()<=0;
  const arh=areas.length?areas.map(a=>bar(esc(a.a),a.s,amx,"#4c7ef3",vo?L(a.v)+" of "+L(a.s)+" voted":L(a.s))).join(""):'<div class="mut">No supporters marked yet.</div>';
  const tn=["All 3 elections","2 of 3","1 of 3","Never"],tr=tier.map((o,k)=>bar(tn[k],o.m,Math.max(1,o.t),"#8a7cf0",L(o.m)+" of "+L(o.t)+" marked ("+(o.t?Math.round(100*o.m/o.t):0)+"%)")).join("");
- return`<div class="ch-grid"><div class="card"><b>Where people stand</b><div class="mut ch-s">All ${L(tot)} members, excluding do-not-contact</div>${st}</div>
+ return`<div class="ch-grid"><div class="card"><b>Where people stand</b><div class="mut ch-s">All ${L(tot)} members, excluding do-not-contact</div>${window.__donut}</div>
  <div class="card"><b>People last called, per day</b><div class="mut ch-s">Last 14 days. Each person counts on their most recent call day.</div>${cal}</div>
  <div class="card"><b>${vo?"Turnout of supporters by area":"Supporters by area"}</b><div class="mut ch-s">Top 6 areas</div>${arh}</div>
  <div class="card"><b>How much of each tier you have marked</b><div class="mut ch-s">Tier = how often they voted in 2022, 2024 and 2025</div>${tr}</div></div>`}
-const CHS=document.createElement("style");CHS.textContent=".ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}@media(max-width:900px){.ch-grid{grid-template-columns:1fr}}.ch-s{font-size:12px;margin:2px 0 8px}.ch-r{display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}.ch-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-b{height:10px;background:#20242d;border-radius:5px;overflow:hidden;display:block}.ch-b i{display:block;height:100%;border-radius:5px}.ch-v{font-variant-numeric:tabular-nums;color:#cdd3de;text-align:right;font-size:12.5px}.ch-cols{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:6px}.ch-c{flex:1;height:100%;display:flex;align-items:flex-end;background:#12151b;border-radius:3px}.ch-c i{display:block;width:100%;background:#4c7ef3;border-radius:3px 3px 0 0}.ch-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--m);margin-top:3px}";document.head.appendChild(CHS);
+const CHS=document.createElement("style");CHS.textContent=".dn{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.dn-r{width:132px;height:132px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.dn-h{width:84px;height:84px;border-radius:50%;background:#10141b;display:flex;flex-direction:column;align-items:center;justify-content:center}.dn-h b{font-size:20px}.dn-h small{font-size:11px;opacity:.7}.dn-l{font-size:13.5px;line-height:1.9}.dn-l i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}@media(max-width:900px){.ch-grid{grid-template-columns:1fr}}.ch-s{font-size:12px;margin:2px 0 8px}.ch-r{display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}.ch-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-b{height:10px;background:#20242d;border-radius:5px;overflow:hidden;display:block}.ch-b i{display:block;height:100%;border-radius:5px}.ch-v{font-variant-numeric:tabular-nums;color:#cdd3de;text-align:right;font-size:12.5px}.ch-cols{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:6px}.ch-c{flex:1;height:100%;display:flex;align-items:flex-end;background:#12151b;border-radius:3px}.ch-c i{display:block;width:100%;background:#4c7ef3;border-radius:3px 3px 0 0}.ch-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--m);margin-top:3px}";document.head.appendChild(CHS);
 /* ---------- Editable message templates ---------- */
 const MF0=window.msgFor;
 window.msgFor=function(kind,m,l,issue){const t=((ST.tpl||{})[kind+l]||"").trim();if(t){const f=String((m&&m.n)||"").split(" ")[0];return t.replace(/\{name\}/g,f).replace(/\{candidate\}/g,cand())}return MF0.apply(this,arguments)};
@@ -1608,7 +1629,6 @@ V.today=function(){const old=String(HOLD.apply(this,arguments));if(!M.length)ret
  <div class="mut" style="margin-bottom:12px">Today: ${L(c1)} called, ${L(m1)} messaged. ${dv>0?dv+(dv==1?" day":" days")+" to the Poona Club election (16 Dec 2026).":"The election is open now."}</div>
  ${homeCharts()}
  ${warn.length?`<div class="card" style="margin-bottom:12px">${warn.map(w=>`<div class="hd-alert">${w}</div>`).join("")}</div>`:""}
- <details class="card"><summary style="cursor:pointer"><b>Full dashboard</b> <span class="mut">everything that was on Home before</span></summary><div style="margin-top:12px">${old}</div></details>
  `};
 /* ---------- Turnout tracker and Areas/Tiers ---------- */
 const AL=[];window.areaGo=k=>{const o=AL[k];if(!o)return;goSt(o.st,o.F);UI.area=o.a||"";render()};
@@ -1760,6 +1780,10 @@ window.gdToggle=()=>{gdOn=!gdOn;try{localStorage.setItem("tars_guide",gdOn?"1":"
  addEventListener("hashchange",()=>setTimeout(gdScreen,250));if(gdOn)setTimeout(gdScreen,1200)})();
 setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},80);
 })();
+
+/* ---------- Load safety net: if the app has not loaded in 8 s, say so plainly and offer a retry ---------- */
+(function(){const t0=Date.now();const chk=()=>{const a=document.getElementById("app");if(!a)return;if(/^Loading/.test(a.innerText.trim())||!a.innerText.trim()){a.innerHTML='<div class="card"><b>Still loading…</b><p>The server is slow right now. Your data is safe. This page keeps trying.</p><div class="row"><button onclick="location.reload()">Try again now</button></div></div>'}};
+ setTimeout(chk,8000);setTimeout(()=>{const a=document.getElementById("app");if(a&&/Still loading/.test(a.innerText)){try{location.reload()}catch(e){}}},30000)})();
 </script>
 <script>
 /* ---------- Safe sync for many people at once ---------- */
