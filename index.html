@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-0704";
+const BUILD="20261204-0721";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-0704")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-0721")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1886,7 +1886,9 @@ window.sbCopy=async function(src,dst,say){
  if(!(cnt(L)==cnt(L2)&&keys(T)==keys(T2)&&norm(T)==norm(T2)))throw new Error("The copy does not match ("+cnt(L)+" vs "+cnt(L2)+" members, "+keys(T)+" vs "+keys(T2)+" marks). Nothing was switched.");
  return{members:cnt(L2),marks:keys(T2)}};
 /* Devices that still point at the Sheet notice the move and switch by themselves. */
-window.sbFollow=async function(){const c=C();if(!c||c.use=="sb"||!window.tarsMedia)return false;
+window.sbFollow=async function(){const c=C();if(c&&c.use=="sb"&&c.url){const chk=async()=>{if(document.hidden)return;try{const r=await Promise.race([fetch(c.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"get",path:"settings/main",pass:c.pass})}).then(x=>x.json()),new Promise((_,j)=>setTimeout(()=>j(0),8000))]);
+  if(r&&r.exists&&r.data&&("movedTo" in r.data)&&!r.data.movedTo){localStorage.setItem("tars_cfg",JSON.stringify({...C(),use:"sheet"}));location.reload()}}catch(e){}};setTimeout(chk,2500);setInterval(chk,60000);return false}
+ if(!c||c.use=="sb"||!window.tarsMedia)return false;
  try{const d=await Promise.race([window.tarsMedia({op:"get",path:"settings/main"}),new Promise((_,j)=>setTimeout(()=>j(0),5000))]);
   if(d&&d.exists&&d.data&&d.data.movedTo&&d.data.movedTo.url){localStorage.setItem("tars_cfg",JSON.stringify({...c,sb:d.data.movedTo,use:"sb"}));location.reload();return true}}catch(e){}return false};
 window.sbSetUse=(use,sb)=>{const c=C();if(!c)return;localStorage.setItem("tars_cfg",JSON.stringify({...c,...(sb?{sb}:{}),use}))};
