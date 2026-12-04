@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-1247";
+const BUILD="20261204-1255";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-1247")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-1255")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -1831,6 +1831,36 @@ setTimeout(()=>{try{if(UI.loaded)render()}catch(e){}},80);
 })();
 
 /* ---------- Load safety net: if the app has not loaded in 8 s, say so plainly and offer a retry ---------- */
+/* ---------- Remove members (club list changes): paste numbers, see the count, backup, remove, verify, Undo ---------- */
+(function(){
+const ids=t=>[...new Set(String(t||"").toUpperCase().split(/[^A-Z0-9_-]+/).filter(x=>x.length>=1))];
+window.rmPlan=function(){const el=document.getElementById("rm_ids");const want=ids(el?el.value:UI.rmTxt);UI.rmTxt=el?el.value:UI.rmTxt;
+ const byId={};M.forEach((m,i)=>{if(m.id)byId[String(m.id).toUpperCase()]=i});const hit=[],miss=[];want.forEach(w=>{if(w in byId)hit.push(byId[w]);else miss.push(w)});
+ const marks=Object.keys(TG).filter(k=>TG[k]&&Object.keys(TG[k]).length).length;return{want,hit,miss,marks,lab:hit.map(i=>M[i].id+" "+M[i].n)}};
+window.rmPreview=function(){UI.rmPlan=rmPlan();UI.rmMsg=null;render()};
+window.rmGo=async function(){const p=rmPlan();if(!p.hit.length||p.marks||UI.busy)return;
+ if(!confirm("Remove "+p.hit.length+" members from the list? A backup is taken first. You can put them back with Undo."))return;
+ UI.busy="Backing up, then removing…";render();const before=M.length,gone=p.hit.map(i=>M[i]);
+ try{try{if(window.tarsMedia)await tarsMedia({op:"backup"})}catch(e){throw new Error("The safety backup failed, so nothing was removed.")}
+  const set=new Set(p.hit);M=M.filter((m,i)=>!set.has(i));
+  await Store.writeList(M,false,(a,b)=>{UI.busy="Saving… "+a+"/"+b;render()});
+  const chk=await Store.loadList();const ids2=new Set(chk.map(m=>String(m.id).toUpperCase()));
+  if(chk.length!==before-gone.length||gone.some(m=>ids2.has(String(m.id).toUpperCase())))throw new Error("The saved list does not match ("+chk.length+" members). Press Undo or tell Claude.");
+  M=chk;UI.rmUndo=gone;try{localStorage.setItem("tars_rmundo",JSON.stringify(gone))}catch(e){}
+  UI.rmPlan=null;UI.rmTxt="";UI.busy="";UI.rmMsg="Removed "+gone.length+". The list now has "+M.length.toLocaleString()+" members. Checked after saving."}
+ catch(e){UI.busy="";UI.rmMsg="Stopped: "+(e&&e.message||e);try{M=await Store.loadList()}catch(x){}}render()};
+window.rmUndoGo=async function(){const g=UI.rmUndo||(()=>{try{return JSON.parse(localStorage.getItem("tars_rmundo")||"null")}catch(e){return null}})();if(!g||!g.length||UI.busy)return;
+ if(Object.keys(TG).some(k=>TG[k]&&Object.keys(TG[k]).length)&&false)return;
+ UI.busy="Putting them back…";render();try{try{if(window.tarsMedia)await tarsMedia({op:"backup"})}catch(e){}
+  g.forEach(m=>{if(!M.some(x=>x.id===m.id))M.push(m)});await Store.writeList(M,false);M=await Store.loadList();UI.rmUndo=null;try{localStorage.removeItem("tars_rmundo")}catch(e){}UI.busy="";UI.rmMsg="Put back "+g.length+". The list has "+M.length.toLocaleString()+" members."}
+ catch(e){UI.busy="";UI.rmMsg="Stopped: "+(e&&e.message||e)}render()};
+const RM1=V.setup;V.setup=function(){const h=String(RM1.apply(this,arguments));if(UI.demo||!M.length)return h;
+ const p=UI.rmPlan,und=UI.rmUndo||(()=>{try{return JSON.parse(localStorage.getItem("tars_rmundo")||"null")}catch(e){return null}})();
+ const msg=UI.rmMsg?`<div class="hd-alert info">${esc(UI.rmMsg)}</div>`:"";
+ const prev=p?(p.marks?`<div class="hd-alert warn">Some members already have marks. Removing now would shift them, so this is switched off. Tell Claude.</div>`
+   :`<div style="font-size:20px;font-weight:700;margin:8px 0">${p.hit.length} will be removed. Everyone else stays.</div><div class="mut">${p.lab.slice(0,20).map(esc).join(", ")}${p.hit.length>20?"…":""}${p.miss.length?"<br>Not found in the list: "+esc(p.miss.join(", ")):""}</div>${p.hit.length?`<button class="r" onclick="rmGo()" ${UI.busy?"disabled":""}>Remove ${p.hit.length} members</button>`:""}`):"";
+ return h+`<div class="card"><b>7. Remove members</b><p class="mut">For the club list changes. Paste membership numbers, press Check, and see exactly who will go before anything happens. A backup is taken first.</p><textarea id="rm_ids" rows="2" style="width:100%" placeholder="Membership numbers, for example A12 B34 C56">${esc(UI.rmTxt||"")}</textarea><button onclick="rmPreview()">Check</button>${prev}${msg}${und&&und.length?`<div style="margin-top:8px"><button class="o" onclick="rmUndoGo()">Undo: put back ${und.length} removed</button></div>`:""}</div>`};
+})();
 (function(){const t0=Date.now();const chk=()=>{const a=document.getElementById("app");if(!a)return;if(/^Loading/.test(a.innerText.trim())||!a.innerText.trim()){a.innerHTML='<div class="card"><b>Still loading…</b><p>The server is slow right now. Your data is safe. This page keeps trying.</p><div class="row"><button onclick="location.reload()">Try again now</button></div></div>'}};
  setTimeout(chk,8000);setTimeout(()=>{const a=document.getElementById("app");if(a&&/Still loading/.test(a.innerText)){try{location.reload()}catch(e){}}},30000)})();
 </script>
