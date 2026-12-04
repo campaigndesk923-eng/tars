@@ -64,7 +64,7 @@ function wipeLocal(){try{Object.keys(localStorage).filter(k=>/^(tars_|c_|pc_)/.t
 function takeCfg(c){const old=ls.get(K);if(old&&old.url&&old.url!==c.url){if(!confirm("This link connects this phone to a different TARS. Continue? Everything saved on this phone will be erased."))return false;wipeLocal()}ls.set(K,c);return true}
 if(m){try{const c=JSON.parse(atob(m[1]));if(okCfg(c))takeCfg(c)}catch(e){}history.replaceState(null,"",location.pathname)}
 const cfg=ls.get(K);
-async function raw(o){const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...o,pass:cfg.pass})});const j=await r.json();if(j.error){const e=new Error(j.error);e.server=1;e.code=j.error;last=j.error;if(/passcode/i.test(j.error))setTimeout(badge,0);throw e}last="";return j}
+async function raw(o){if(cfg&&cfg.use=="sb"&&cfg.sb&&window.__SBDB&&/^(batch|col|get|set|update|del|backup|clear)$/.test(o.op)){try{const j=await window.__SBDB(o);last="";return j}catch(e){e.server=!/Failed to fetch|NetworkError|Load failed|network/i.test(String(e.message));last=String(e.message);throw e}}const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...o,pass:cfg.pass})});const j=await r.json();if(j.error){const e=new Error(j.error);e.server=1;e.code=j.error;last=j.error;if(/passcode/i.test(j.error))setTimeout(badge,0);throw e}last="";return j}
 let queue=ls.get(Q)||[],chain=Promise.resolve(),last="";
 function reconnect(){if(confirm("Disconnect this device and enter the link and passcode again? Saved changes waiting to sync are kept.")){localStorage.removeItem(K);location.reload()}}
 window.tarsReconnect=reconnect;
@@ -167,7 +167,7 @@ function DbStore(db){const q={};const chain=(k,f)=>{q[k]=(q[k]||Promise.resolve(
  async bulk(c,f){window.ownBulk&&ownBulk(f);return chain(c,async()=>{try{await db.doc("tags/"+c).update(f)}catch(e){await db.doc("tags/"+c).set(f)}})},
  async wipe(){try{localStorage.removeItem("tars_chat")}catch(e){}UI.chat=[];try{localStorage.removeItem("tars_q");for(const k of Object.keys(localStorage))if(/^c_/.test(k))localStorage.removeItem(k)}catch(e){}if(window.tarsMedia){try{const r=await tarsMedia({op:"clear",confirm:"ERASE-ALL"});if(r&&r.ok)return}catch(e){if(!/unknown op/i.test(String(e&&e.message||e)))throw e}}for(const col of["list","tags","chat"]){const s=await db.collection(col).get();for(const d of s.docs)await db.doc(col+"/"+d.id).delete()}await db.doc("settings/main").delete()}}}
 let _rt=0;window.tarsRefresh=()=>{clearTimeout(_rt);_rt=setTimeout(async()=>{if(UI.demo)return;try{const set=await Store.loadSettings();if(set)ST={...ST,...set};M=await Store.loadList();render()}catch(e){}(window.__pollers||[]).forEach(g=>{try{g()}catch(e){}})},300)};
-async function initStore(){window.__fast=true;let db=null;try{db=await Promise.race([claude.use("db"),new Promise(r=>setTimeout(()=>r(null),6000))])}catch(e){}
+async function initStore(){window.__fast=true;if(window.sbFollow&&await window.sbFollow())return;let db=null;try{db=await Promise.race([claude.use("db"),new Promise(r=>setTimeout(()=>r(null),6000))])}catch(e){}
  Store=db?DbStore(db):LocalStore();
  try{const set=await Store.loadSettings();if(set)ST={...ST,...set};M=await Store.loadList()}catch(e){UI.msg="Could not load saved data: "+(e&&e.message||e)}
  Store.subscribe(o=>{if(UI.demo)return;if(window.mergeRemote)window.mergeRemote(o);else{TG=[];Object.keys(o).forEach(k=>TG[+k]=o[k])}UI.loaded=true;render()});
@@ -578,9 +578,9 @@ function render(){const k=(location.hash||"#today").slice(1),v=V[k]?k:"today";
  let ne=keep?document.getElementById(keep):(aidx>=0?[...document.querySelectorAll("#app input,#app textarea,#app select")][aidx]:null);if(ne&&ne.tagName!="BUTTON"&&ne.type!="file"){if(val!==null&&ne.value!==val)ne.value=val;try{ne.focus({preventScroll:true});if(selS!=null&&ne.setSelectionRange)ne.setSelectionRange(selS,selE)}catch(x){}}}
 
 /* ---------- always run the newest version ---------- */
-const BUILD="20261204-0635";
+const BUILD="20261204-0648";
 function showUpdateBar(b){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#2fbf71;color:#04210f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;box-shadow:0 6px 20px #0006";d.innerHTML='<span>A newer version is ready.</span><button style="min-height:34px;padding:4px 14px;border-radius:8px;border:0;background:#04210f;color:#fff;font-weight:700" onclick="location.replace(location.pathname+\'?b=\'+encodeURIComponent(\''+b+'\')+(location.hash||\'\'))">Update</button>';document.body.appendChild(d)}
-async function checkUpdate(auto){if(BUILD==="20261204-0635")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
+async function checkUpdate(auto){if(BUILD==="20261204-0648")return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.b||j.b===BUILD)return;const seen=new URLSearchParams(location.search).get("b");if(auto&&seen!==j.b)location.replace(location.pathname+"?b="+encodeURIComponent(j.b)+(location.hash||""));else showUpdateBar(j.b)}catch(e){}}
 setTimeout(()=>checkUpdate(true),600);setInterval(()=>checkUpdate(false),600000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
 addEventListener("hashchange",()=>{window.scrollTo(0,0);UI.msg="";render()});
 addEventListener("keydown",e=>{if((location.hash||"#today")!="#tap"||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const q=queue();if(!q.length)return;if("513".includes(e.key))tapIt(q[0],+e.key);else if(e.key=="0")tapIt(q[0],0);else if(e.key=="u"||e.key=="U")undo()});
@@ -763,7 +763,7 @@ V.today=()=>{if(!M.length)return baseToday()+`<div class="card"><b>Want to see i
  <div class="card promises"><div class="k">${cand?esc(cand.split(" ")[0])+"'s promises":"The promises"}</div>${lines.length?`<ul>${lines.map(x=>`<li>${esc(x.length>100?x.slice(0,98)+"…":x)}</li>`).join("")}</ul>`:`<p class="mut" style="margin:6px 0 0">Not added yet. Chanakya only speaks for him using these.</p>`}<a class="edit" href="#setup">${lines.length?"Edit in Setup":"Add promises"}</a></div>
  <h2>The numbers</h2>${dash()}`};
 
-initStore();initDict();
+(()=>{const go=()=>{initStore();initDict()};document.readyState=="loading"?addEventListener("DOMContentLoaded",go):go()})();
 </script><style>
 /* ---------- TARS professional dark ---------- */
 :root{color-scheme:dark;--bg:#0f1115;--c:#171a21;--t:#e8eaee;--m:#99a1ae;--b:#272b34;--a:#4c7ef3;--acc:#4c7ef3;--g:#3fb27f;--y:#d9a441;--r:#e06464}
@@ -1324,6 +1324,25 @@ window.undoAskGo=async function(){const a=UI.undoAsk;if(!a)return;UI.undoAsk=nul
 window.undoAskNo=function(){UI.undoAsk=null;chatUpd()};
 const CH1=chatHtml;chatHtml=function(){const a=UI.undoAsk;return CH1()+(a?`<div class="aiw"><div class="av"></div><div class="bub ai"><b>Ready to undo:</b><br>${a.d.map(esc).join("<br>")}<div style="margin-top:8px"><button onclick="undoAskGo()">Undo these</button> <button class="o" onclick="undoAskNo()">Cancel</button></div></div></div>`:"")};
 
+
+/* ---------- Setup: move the data to the new database (one-time, checked, reversible) ---------- */
+const cfgNow=()=>{try{return JSON.parse(localStorage.getItem("tars_cfg")||"null")}catch(e){return null}};
+const SB1=V.setup;V.setup=function(){const h=String(SB1.apply(this,arguments));if(!window.tarsMedia||UI.demo)return h;const c=cfgNow()||{},on=c.use=="sb",has=c.sb&&c.sb.url;const m=UI.sbm||{};
+ const msg=m.busy?`<div class="hd-alert info">${esc(m.busy)}</div>`:m.err?`<div class="hd-alert warn">${esc(m.err)}</div>`:m.ok?`<div class="hd-alert info">${esc(m.ok)}</div>`:"";
+ const body=on?`<p class="mut">This device is using the new database. The Google Sheet is kept as a frozen copy.</p><button class="o" onclick="sbGo('back')" ${m.busy?"disabled":""}>Go back to the Google Sheet (copies new work back first)</button>`
+  :has?`<p class="mut">Details saved. This copies every member and mark to the new database, checks that the counts match exactly, then switches every device. The Sheet stays as a backup. Nothing is deleted.</p><button onclick="sbGo('move')" ${m.busy?"disabled":""}>Copy data and switch</button>`
+  :`<p class="mut">The URL, public key and email are filled in. Type only the new database password, then press Save details.</p><input id="sb_u" value="https://mdzxomudfytbpmlhpzct.supabase.co" placeholder="Project URL (https://….supabase.co)" style="width:100%;margin-bottom:6px"><input id="sb_k" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kenhvbXVkZnl0YnBtbGhwemN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjMzMTAsImV4cCI6MjExMTkzOTMxMH0.h6ZlUaXa69rbfRd-zlVD2q6yYZoCuyeI3QAQq2DKMZ0" placeholder="Public (anon) key" style="width:100%;margin-bottom:6px"><input id="sb_e" value="campaigndesk923@gmail.com" placeholder="Login email" style="width:100%;margin-bottom:6px"><input id="sb_p" type="password" placeholder="Login password for the new database" style="width:100%;margin-bottom:6px"><button onclick="sbSave()">Save details</button>`;
+ return h+`<div class="card"><b>6. New database</b>${body}${msg}</div>`};
+window.sbSave=function(){const u=($("#sb_u")||{}).value.trim().replace(/\/+$/,""),k=($("#sb_k")||{}).value.trim(),e=($("#sb_e")||{}).value.trim(),pw=($("#sb_p")||{}).value;
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(u)||k.length<40||!/^\S+@\S+\.\S+$/.test(e)||pw.length<8){UI.sbm={err:"Check the four boxes. The URL must look like https://xxxx.supabase.co."};render();return}
+ window.sbSetUse("sheet",{url:u,key:k,email:e,pass:pw});UI.sbm={ok:"Saved."};render()};
+window.sbGo=async function(dir){const c=cfgNow();if(!c||!c.sb)return;UI.sbm={busy:"Starting…"};render();const say=t=>{UI.sbm={busy:t};render()};
+ const sheet=o=>fetch(c.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...o,pass:c.pass})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error);return j});
+ try{if(dir=="move"){try{await window.tarsMedia({op:"backup"})}catch(e){throw new Error("The safety backup of the Sheet failed, so nothing was changed.")}
+   const r=await window.sbCopy(sheet,o=>window.__SBDB(o),say);
+   await sheet({op:"update",path:"settings/main",data:{movedTo:c.sb}});window.sbSetUse("sb");UI.sbm={ok:"Done. "+r.members.toLocaleString()+" members and "+r.marks.toLocaleString()+" marks copied and checked. Reloading…"};render();setTimeout(()=>location.reload(),1500)}
+  else{const r=await window.sbCopy(o=>window.__SBDB(o),sheet,say);await sheet({op:"update",path:"settings/main",data:{movedTo:null}});window.sbSetUse("sheet");UI.sbm={ok:"Back on the Sheet. "+r.members.toLocaleString()+" members copied back. Reloading…"};render();setTimeout(()=>location.reload(),1500)}}
+ catch(e){UI.sbm={err:String(e&&e.message||e)+" Nothing was switched; the app keeps working as before."};render()}};
 /* ---------- Chat: the AI proposes, the person taps Confirm. Nothing changes silently. ---------- */
 const MUTT=new Set(["tag_member","mark_voted","mark_called","add_note","edit_note","edit_member","do_not_contact","add_member","set_targets","set_promises","set_candidate_name"]);
 function gateText(n,a){const m=M[a.idx],nm=m?m.n:"this member";const q=v=>"“"+String(v||"").slice(0,80)+"”";
@@ -1826,5 +1845,47 @@ window.mergeRemote=o=>{const nt=[];Object.keys(o).forEach(k=>nt[+k]=o[k]);let ag
    if(e.n==12){try{UI.msg="Still saving one mark ("+((M[i]||{}).n||"a member")+"). It is kept on this device and the app keeps trying."}catch(x){}}}
   nt[i]=e.o}
  TG=nt;if(again)verifySoon()}})();
+</script>
+<script>
+/* Supabase data adapter. Same contract as the Apps Script database ops, so the app, its offline queue and its safe sync run unchanged.
+   Used only when the saved connection has use:"sb". Nothing in this file runs otherwise. */
+(function(){
+let tok=null,exp=0;
+const C=()=>{try{return JSON.parse(localStorage.getItem("tars_cfg")||"null")}catch(e){return null}};
+async function auth(c){if(tok&&Date.now()<exp-60000)return tok;const s=c.sb;
+ const r=await fetch(s.url+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:s.key,"Content-Type":"application/json"},body:JSON.stringify({email:s.email,password:(s.pass||c.pass)})});
+ const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token){tok=null;throw new Error(r.status==400||r.status==401?"Wrong passcode for the new database.":"The new database did not answer ("+r.status+").")}
+ tok=j.access_token;exp=Date.now()+(j.expires_in||3600)*1000;return tok}
+async function H(c,path,o={}){const t=await auth(c);const r=await fetch(c.sb.url+"/rest/v1/"+path,{method:o.method||"GET",headers:{apikey:c.sb.key,Authorization:"Bearer "+t,"Content-Type":"application/json",...(o.h||{})},body:o.body?JSON.stringify(o.body):undefined});
+ if(r.status==401){tok=null}if(!r.ok){const x=await r.text().catch(()=>"");throw new Error("Database error "+r.status+(x?": "+x.slice(0,120):""))}
+ const tx=await r.text();return tx?JSON.parse(tx):null}
+const enc=encodeURIComponent;
+window.__SBDB=async function(o){const c=C();if(!c||!c.sb)throw new Error("Database not set up on this device.");
+ switch(o.op){
+ case"get":{const j=await H(c,"kv?path=eq."+enc(o.path)+"&select=data");return j&&j.length?{exists:true,data:j[0].data}:{exists:false}}
+ case"col":{const p=o.path+"/";const j=await H(c,"kv?path=like."+enc(p+"*")+"&select=path,data&limit=5000");return{docs:(j||[]).filter(x=>x.path.indexOf("/",p.length)<0).map(x=>({id:x.path.slice(p.length),data:x.data}))}}
+ case"set":await H(c,"kv?on_conflict=path",{method:"POST",h:{Prefer:"resolution=merge-duplicates,return=minimal"},body:{path:o.path,data:o.data||{},updated_at:new Date().toISOString()}});return{ok:true}
+ case"update":await H(c,"rpc/kv_merge",{method:"POST",body:{p:o.path,d:o.data||{}}});return{ok:true}
+ case"del":await H(c,"kv?path=eq."+enc(o.path),{method:"DELETE"});return{ok:true}
+ case"batch":await H(c,"rpc/kv_batch",{method:"POST",body:{ops:o.ops}});return{ok:true,n:(o.ops||[]).length}
+ case"backup":{const d=new Date(Date.now()+19800000).toISOString().slice(0,10);const n=await H(c,"rpc/kv_backup",{method:"POST",body:{label:d}});return{ok:true,rows:n,label:d}}
+ case"clear":await H(c,"rpc/kv_clear",{method:"POST",body:{}});return{ok:true}}
+ throw new Error("Unsupported database op "+o.op)};
+/* One-time move: copy everything from one database to the other, compare, then switch this device. Other devices follow automatically. */
+window.sbCopy=async function(src,dst,say){
+ say("Reading…");const grab=async p=>(await src({op:"col",path:p})).docs;
+ const L=await grab("list"),T=await grab("tags"),S=await src({op:"get",path:"settings/main"});
+ const ops=[];L.forEach(d=>ops.push({op:"set",path:"list/"+d.id,data:d.data}));T.forEach(d=>ops.push({op:"set",path:"tags/"+d.id,data:d.data}));if(S.exists){const d={...S.data};delete d.movedTo;ops.push({op:"set",path:"settings/main",data:d})}
+ for(let i=0;i<ops.length;i+=6){say("Copying "+Math.min(ops.length,i+6)+" of "+ops.length+"…");await dst({op:"batch",ops:ops.slice(i,i+6)})}
+ say("Checking the copy…");const L2=(await dst({op:"col",path:"list"})).docs,T2=(await dst({op:"col",path:"tags"})).docs;
+ const cnt=a=>a.reduce((n,d)=>n+((d.data.r||[]).length),0),keys=a=>a.reduce((n,d)=>n+Object.keys(d.data).length,0),norm=a=>JSON.stringify(a.map(d=>[d.id,d.data]).sort((x,y)=>x[0]<y[0]?-1:1));
+ if(!(cnt(L)==cnt(L2)&&keys(T)==keys(T2)&&norm(T)==norm(T2)))throw new Error("The copy does not match ("+cnt(L)+" vs "+cnt(L2)+" members, "+keys(T)+" vs "+keys(T2)+" marks). Nothing was switched.");
+ return{members:cnt(L2),marks:keys(T2)}};
+/* Devices that still point at the Sheet notice the move and switch by themselves. */
+window.sbFollow=async function(){const c=C();if(!c||c.use=="sb"||!window.tarsMedia)return false;
+ try{const d=await Promise.race([window.tarsMedia({op:"get",path:"settings/main"}),new Promise((_,j)=>setTimeout(()=>j(0),5000))]);
+  if(d&&d.exists&&d.data&&d.data.movedTo&&d.data.movedTo.url){localStorage.setItem("tars_cfg",JSON.stringify({...c,sb:d.data.movedTo,use:"sb"}));location.reload();return true}}catch(e){}return false};
+window.sbSetUse=(use,sb)=>{const c=C();if(!c)return;localStorage.setItem("tars_cfg",JSON.stringify({...c,...(sb?{sb}:{}),use}))};
+})();
 </script>
 </body></html>
